@@ -537,7 +537,7 @@
         <button class="btn sm primary" id="btnAdmExport">匯出行政作業 Excel</button>
         <span class="muted">獎項與金額依獎金規則自動帶入（中獎稅、台籍／外籍補獎比例、哈哈獎金額於「後台設定 → 系統設定」；已報到未中獎者列為哈哈獎），可逐人修改；清空欄位即恢復預設。籍別欄點一下可切換台籍／外籍。</span>
       </div>
-      <div class="tablewrap"><table id="peopleTable"><thead><tr><th style="width:36px"><input type="checkbox" id="selAll" title="勾選目前篩選結果全部"></th><th>#</th><th>單位</th><th>姓名</th><th>員工編號</th><th title="點一下可切換台籍／外籍">籍別</th><th>年資</th><th>桌次</th><th>報到</th><th>抽獎狀態</th><th>獎項名稱</th><th>中獎金額</th><th>中獎稅</th><th>實領金額</th><th>補獎金額</th></tr></thead><tbody id="peopleBody"></tbody></table></div>
+      <div class="tablewrap"><table id="peopleTable"><thead><tr><th style="width:36px"><input type="checkbox" id="selAll" title="勾選目前篩選結果全部"></th><th>#</th><th>單位</th><th>姓名</th><th>員工編號</th><th title="點一下可切換台籍／外籍">籍別</th><th>年資</th><th>桌次</th><th>報到</th><th>抽獎狀態</th><th>獎項名稱</th><th>中獎金額</th><th>中獎稅</th><th>已領金額</th><th>補獎金額</th></tr></thead><tbody id="peopleBody"></tbody></table></div>
     </div>
   </section>
 
@@ -565,7 +565,7 @@
         <label class="btn sm" style="margin-left:auto">📥 從 Excel 匯入獎項設定<input type="file" id="prizeFile" accept=".xlsx,.xls,.csv" hidden></label>
       </div>
       <div class="tablewrap"><table>
-        <thead><tr><th style="width:80px">順序</th><th>獎項名稱</th><th style="width:90px">名額</th><th style="width:100px">每次抽出</th><th style="width:120px">中獎金額</th><th style="width:70px" title="勾選：依稅率扣中獎稅並發補獎金額">計稅補獎</th><th style="width:190px" title="補獎以台籍比例顯示；外籍依外籍比例計算">每人 稅／實領／補獎(台籍)</th><th style="width:70px">已抽</th><th style="width:70px">剩餘</th><th>獎品內容</th><th style="width:80px"></th></tr></thead>
+        <thead><tr><th style="width:80px">順序</th><th>獎項名稱</th><th style="width:90px">名額</th><th style="width:100px">每次抽出</th><th style="width:120px">中獎金額</th><th style="width:70px" title="勾選：依稅率扣中獎稅並發補獎金額">計稅補獎</th><th style="width:190px" title="補獎以台籍比例顯示；外籍依外籍比例計算">每人 稅／已領／補獎(台籍)</th><th style="width:70px">已抽</th><th style="width:70px">剩餘</th><th>獎品內容</th><th style="width:80px"></th></tr></thead>
         <tbody id="prizeBody"></tbody>
       </table></div>
     </div>
@@ -597,7 +597,7 @@
       <p class="muted">🔒 抽獎資格：「已報到」且年資滿 <input class="field" id="setMinYears" type="number" min="0" step="0.5" style="width:80px"> 年（名單有年資欄位時生效）。年資不足者仍可報到，不參加抽獎。</p>
       <p class="muted">🎁 哈哈獎（已報到、未中獎者，尾牙結束發放）：滿一年 <input class="field" id="setHahaAmt" type="number" min="0" placeholder="元" style="width:100px"> 元　滿半年未滿一年 <input class="field" id="setHahaAmtHalf" type="number" min="0" placeholder="元" style="width:100px"> 元　未滿半年 <input class="field" id="setHahaAmtNew" type="number" min="0" placeholder="元" style="width:100px"> 元（0＝不發）</p>
       <p class="muted">💰 獎金規則：中獎稅 <input class="field" id="setTaxRate" type="number" min="0" max="100" step="0.1" style="width:70px"> %
-        補獎金額：台籍 <input class="field" id="setExtraRate" type="number" min="0" max="100" step="0.1" style="width:70px"> %　外籍 <input class="field" id="setExtraRateF" type="number" min="0" max="100" step="0.1" style="width:70px"> %（皆以中獎金額計算；實領 = 中獎金額 − 中獎稅；籍別在「名單匯入」標記）
+        補獎金額：台籍 <input class="field" id="setExtraRate" type="number" min="0" max="100" step="0.1" style="width:70px"> %　外籍 <input class="field" id="setExtraRateF" type="number" min="0" max="100" step="0.1" style="width:70px"> %（皆以中獎金額計算；已領 = 中獎金額 − 中獎稅；實領 = 已領 + 補獎；實際稅額 = 中獎金額 − 實領；籍別在「名單匯入」標記）
         <label><input type="checkbox" id="setHahaTax"> 哈哈獎也計稅補獎</label></p>
       <div class="row" style="margin-top:16px">
         <button class="btn" id="btnBackup">下載完整備份（JSON）</button>
@@ -634,7 +634,7 @@
         </div>
       </div>
       <div class="tablewrap" style="margin-top:12px"><table>
-        <thead><tr><th>#</th><th>抽出時間</th><th>獎項</th><th>單位</th><th>姓名</th><th>員工編號</th><th title="點一下可切換台籍／外籍">籍別</th><th>中獎金額</th><th title="中獎金額 × 補獎比例（台籍／外籍）">補獎金額</th><th>報到時間</th><th>狀態</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>抽出時間</th><th>獎項</th><th>單位</th><th>姓名</th><th>員工編號</th><th title="點一下可切換台籍／外籍">籍別</th><th>中獎金額</th><th title="中獎金額扣中獎稅 20%">已領金額</th><th title="中獎金額 × 補獎比例（台籍／外籍）">補獎金額</th><th title="已領 + 補獎：台籍 90%、外籍 80%">實領金額</th><th title="中獎金額 − 實領：台籍 10%、外籍 20%">實際稅額</th><th>報到時間</th><th>狀態</th><th></th></tr></thead>
         <tbody id="winBody"></tbody>
       </table></div>
     </div>
@@ -839,11 +839,11 @@ function parseYears(v){
   return isNaN(n) ? null : n;
 }
 function qualText(p){ return !isCheckedIn(p) ? (yearsOk(p) ? '未報到' : '未報到（年資未滿）') : isHaha(p) ? underText(p) : '可抽獎'; }
-// ---------- 尾牙後行政作業：獎項名稱、中獎／實領／補獎金額 ----------
+// ---------- 尾牙後行政作業：獎項名稱、中獎／已領／補獎／實領金額 ----------
 const toNum = v => { const t = String(v ?? '').replace(/[,，\s元$]|NT/gi, ''); if (t === '') return ''; const n = Number(t); return isNaN(n) ? NaN : n; };
 const fmtMoney = v => v === '' || v == null || isNaN(v) ? '' : Number(v).toLocaleString('zh-TW');
 function winPrizeMap(){ const m = {}; S.winners.forEach(w => { if (w.status === '有效') m[w.personId] = prizeById(w.prizeId); }); return m; }
-// 獎金規則：中獎稅 = 中獎金額 × 稅率；實領 = 中獎金額 − 中獎稅；補獎 = 中獎金額 × 補獎比例（不計稅的獎項兩者皆為 0／空白）
+// 獎金規則：中獎稅 = 中獎金額 × 稅率；已領 = 中獎金額 − 中獎稅；補獎 = 中獎金額 × 補獎比例（不計稅的獎項兩者皆為 0／空白）
 function prizeCalc(amount, taxable, foreign){
   if (amount === '' || amount == null || Number.isNaN(amount)) return {tax: '', paid: '', extra: ''};
   const a = Number(amount), rate = foreign ? S.extraRateForeign : S.extraRate;
@@ -863,7 +863,7 @@ function parseForeign(v){
 const natText = p => p.foreign ? '外籍' : '台籍';
 // 該員補獎比例（台籍／外籍）
 const extraRateOf = p => Number(p.foreign ? S.extraRateForeign : S.extraRate) || 0;
-// 有獎項者回傳 {name, amount, tax, paid, extra, taxable, custom}；可逐人覆寫中獎／實領／補獎金額，中獎稅 = 中獎金額 − 實領
+// 有獎項者回傳 {name, amount, tax, paid(已領), extra(補獎), net(實領 = 已領 + 補獎), netTax(實際稅額 = 中獎 − 實領), taxable, custom}；可逐人覆寫中獎／已領／補獎金額，中獎稅 = 中獎金額 − 已領
 function admOf(p, wm){
   const pr = (wm || winPrizeMap())[p.id];
   const award = pr ? {name: pr.name || '(已刪除獎項)', amount: toNum(pr.amount), taxable: pr.taxable !== false} : hahaAward(p, wm);
@@ -874,44 +874,45 @@ function admOf(p, wm){
   const paid = has('paid') ? o.paid : calc.paid;
   const extra = has('extra') ? o.extra : calc.extra;
   const tax = amount === '' || paid === '' ? '' : Number(amount) - Number(paid);
-  return {name: award.name, tier: award.tier, amount, tax, paid, extra, taxable: award.taxable, custom: {amount: has('amount'), paid: has('paid'), extra: has('extra')}};
+  const net = paid === '' ? '' : Number(paid) + (Number(extra) || 0), netTax = amount === '' || net === '' ? '' : Number(amount) - net;
+  return {name: award.name, tier: award.tier, amount, tax, paid, extra, net, netTax, taxable: award.taxable, custom: {amount: has('amount'), paid: has('paid'), extra: has('extra')}};
 }
 function admRows(){
   const wm = winPrizeMap(), order = Object.fromEntries(S.prizes.map((p, i) => [p.id, i]));
   const list = S.people.map(p => { const a = admOf(p, wm); return {p, a, o: wm[p.id] ? (order[wm[p.id].id] ?? 998) : 999 + Object.keys(HAHA_NAME).indexOf(a?.tier)}; }).filter(x => x.a)
     .sort((x, y) => x.o - y.o || String(x.p.table).localeCompare(String(y.p.table), 'zh-Hant', {numeric: true}) || x.p.empId.localeCompare(y.p.empId));
   const num = v => v === '' ? '' : Number(v);
-  const rows = [['獎項名稱','單位','姓名','員工編號','籍別','桌次','報到狀態','中獎金額','中獎稅','實領金額','補獎金額','補獎比例']].concat(
-    list.map(({p, a}) => [a.name, p.unit, p.name, p.empId, natText(p), p.table || '', isCheckedIn(p) ? '已報到' : '未報到', num(a.amount), num(a.tax), num(a.paid), num(a.extra), a.taxable ? extraRateOf(p) + '%' : '不計稅']));
+  const rows = [['獎項名稱','單位','姓名','員工編號','籍別','桌次','報到狀態','中獎金額','中獎稅','已領金額','補獎比例','補獎金額','實領金額','實際稅額']].concat(
+    list.map(({p, a}) => [a.name, p.unit, p.name, p.empId, natText(p), p.table || '', isCheckedIn(p) ? '已報到' : '未報到', num(a.amount), num(a.tax), num(a.paid), a.taxable ? extraRateOf(p) + '%' : '不計稅', num(a.extra), num(a.net), num(a.netTax)]));
   const body = rows.slice(1), sum = (i, nat) => body.filter(r => !nat || r[4] === nat).reduce((t, r) => t + (Number(r[i]) || 0), 0);
   for (const nat of ['台籍', '外籍']){
     const n = body.filter(r => r[4] === nat).length;
-    rows.push([`${nat}小計`, '', '', `${n} 人`, nat, '', '', sum(7, nat), sum(8, nat), sum(9, nat), sum(10, nat)]);
+    rows.push([`${nat}小計`, '', '', `${n} 人`, nat, '', '', sum(7, nat), sum(8, nat), sum(9, nat), '', sum(11, nat), sum(12, nat), sum(13, nat)]);
   }
-  rows.push(['合計', '', '', `${list.length} 人`, '', '', '', sum(7), sum(8), sum(9), sum(10)]);
+  rows.push(['合計', '', '', `${list.length} 人`, '', '', '', sum(7), sum(8), sum(9), '', sum(11), sum(12), sum(13)]);
   return rows;
 }
 function admSheet(){
   const ws = XLSX.utils.aoa_to_sheet(admRows());
-  ws['!cols'] = [{wch:16},{wch:14},{wch:10},{wch:12},{wch:6},{wch:8},{wch:8},{wch:12},{wch:10},{wch:12},{wch:12},{wch:9}];
+  ws['!cols'] = [{wch:16},{wch:14},{wch:10},{wch:12},{wch:6},{wch:8},{wch:8},{wch:12},{wch:10},{wch:12},{wch:9},{wch:12},{wch:12},{wch:12}];
   const range = XLSX.utils.decode_range(ws['!ref']);
-  for (let r = 1; r <= range.e.r; r++) for (const c of [7, 8, 9, 10]){ const cell = ws[XLSX.utils.encode_cell({r, c})]; if (cell && cell.t === 'n') cell.z = '#,##0'; }
+  for (let r = 1; r <= range.e.r; r++) for (const c of [7, 8, 9, 11, 12, 13]){ const cell = ws[XLSX.utils.encode_cell({r, c})]; if (cell && cell.t === 'n') cell.z = '#,##0'; }
   return ws;
 }
-// 補獎統計（給財務）：依籍別列出人數、中獎、稅、實領、補獎合計與比例
+// 補獎統計（給財務）：依籍別列出人數、中獎、中獎稅、已領、補獎、實領、實際稅額合計與比例
 function natSumSheet(){
   const wm = winPrizeMap(), list = S.people.map(p => ({p, a: admOf(p, wm)})).filter(x => x.a);
-  const rows = [['籍別','補獎比例','人數','中獎金額','中獎稅','實領金額','補獎金額']];
+  const rows = [['籍別','補獎比例','人數','中獎金額','中獎稅','已領金額','補獎金額','實領金額','實際稅額']];
   const t = (arr, k) => arr.reduce((s, x) => s + (Number(x.a[k]) || 0), 0);
   for (const [nat, f] of [['台籍', false], ['外籍', true]]){
     const arr = list.filter(x => !!x.p.foreign === f);
-    rows.push([nat, `${f ? S.extraRateForeign : S.extraRate}%`, arr.length, t(arr, 'amount'), t(arr, 'tax'), t(arr, 'paid'), t(arr, 'extra')]);
+    rows.push([nat, `${f ? S.extraRateForeign : S.extraRate}%`, arr.length, t(arr, 'amount'), t(arr, 'tax'), t(arr, 'paid'), t(arr, 'extra'), t(arr, 'net'), t(arr, 'netTax')]);
   }
-  rows.push(['合計', '', list.length, t(list, 'amount'), t(list, 'tax'), t(list, 'paid'), t(list, 'extra')]);
-  rows.push([], ['說明：補獎金額 = 中獎金額 × 補獎比例（不計稅的獎項不發補獎）；個人如有手動修改，以修改後金額計。']);
+  rows.push(['合計', '', list.length, t(list, 'amount'), t(list, 'tax'), t(list, 'paid'), t(list, 'extra'), t(list, 'net'), t(list, 'netTax')]);
+  rows.push([], ['說明：已領金額 = 中獎金額 − 中獎稅；補獎金額 = 中獎金額 × 補獎比例；實領金額 = 已領 + 補獎；實際稅額 = 中獎金額 − 實領（不計稅的獎項不扣稅、不發補獎）；個人如有手動修改，以修改後金額計。']);
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [{wch:10},{wch:10},{wch:8},{wch:14},{wch:12},{wch:14},{wch:14}];
-  for (let r = 1; r <= 3; r++) for (const c of [3, 4, 5, 6]){ const cell = ws[XLSX.utils.encode_cell({r, c})]; if (cell && cell.t === 'n') cell.z = '#,##0'; }
+  ws['!cols'] = [{wch:10},{wch:10},{wch:8},{wch:14},{wch:12},{wch:14},{wch:14},{wch:14},{wch:14}];
+  for (let r = 1; r <= 3; r++) for (const c of [3, 4, 5, 6, 7, 8]){ const cell = ws[XLSX.utils.encode_cell({r, c})]; if (cell && cell.t === 'n') cell.z = '#,##0'; }
   return ws;
 }
 function hahaSheetRows(list, wm){
@@ -2773,14 +2774,14 @@ function renderAdmSum(wm){
   const list = S.people.map(p => admOf(p, wm)).filter(Boolean);
   const t = k => list.reduce((s, a) => s + (Number(a[k]) || 0), 0);
   const fl = S.people.filter(p => p.foreign && admOf(p, wm)), fx = fl.reduce((s, p) => s + (Number(admOf(p, wm).extra) || 0), 0);
-  $('#admSum').innerHTML = `有獎項 <b>${list.length}</b> 人｜中獎 <b>${fmtMoney(t('amount'))}</b>｜中獎稅 <b>${fmtMoney(t('tax'))}</b>｜實領 <b>${fmtMoney(t('paid'))}</b>｜補獎 <b>${fmtMoney(t('extra'))}</b> 元（台籍 ${list.length - fl.length} 人 ${fmtMoney(t('extra') - fx) || 0}／外籍 ${fl.length} 人 ${fmtMoney(fx) || 0}）`;
+  $('#admSum').innerHTML = `有獎項 <b>${list.length}</b> 人｜中獎 <b>${fmtMoney(t('amount'))}</b>｜中獎稅 <b>${fmtMoney(t('tax'))}</b>｜已領 <b>${fmtMoney(t('paid'))}</b>｜補獎 <b>${fmtMoney(t('extra'))}</b> 元（台籍 ${list.length - fl.length} 人 ${fmtMoney(t('extra') - fx) || 0}／外籍 ${fl.length} 人 ${fmtMoney(fx) || 0}）`;
 }
 // 名單中直接編輯桌次與金額（只更新該列，不重繪整張表，方便連續輸入）
 $('#peopleBody').addEventListener('change', e => {
   const k = e.target.dataset?.adm; if (!k) return;
   const tr = e.target.closest('tr'), p = personById(tr.dataset.pid); if (!p) return;
   const raw = e.target.value.trim();
-  const label = {table: '桌次', amount: '中獎金額', paid: '實領金額', extra: '補獎金額'}[k];
+  const label = {table: '桌次', amount: '中獎金額', paid: '已領金額', extra: '補獎金額'}[k];
   if (k === 'table'){
     const old = p.table || '';
     if (raw === old) return;
@@ -3114,18 +3115,19 @@ function renderHistory(){
   f.value = prizeById(cur) ? cur : '';
   const list = S.winners.filter(w => !f.value || w.prizeId === f.value);
   const wmh = winPrizeMap(), vx = validWinners().map(w => personById(w.personId)).filter(Boolean).map(p => ({p, a: admOf(p, wmh)})).filter(x => x.a);
+  const sumK = k => fmtMoney(vx.reduce((t, x) => t + (Number(x.a[k]) || 0), 0)) || 0;
   const ex = arr => fmtMoney(arr.reduce((t, x) => t + (Number(x.a.extra) || 0), 0)) || 0, tw = vx.filter(x => !x.p.foreign), fg = vx.filter(x => x.p.foreign);
-  $('#winCount').innerHTML = `有效 ${validWinners().length} 筆，作廢 ${S.winners.length - validWinners().length} 筆｜補獎：台籍 ${tw.length} 人 <b>${ex(tw)}</b> 元（${S.extraRate}%）、外籍 ${fg.length} 人 <b>${ex(fg)}</b> 元（${S.extraRateForeign}%）`;
+  $('#winCount').innerHTML = `有效 ${validWinners().length} 筆，作廢 ${S.winners.length - validWinners().length} 筆｜補獎：台籍 ${tw.length} 人 <b>${ex(tw)}</b> 元（${S.extraRate}%）、外籍 ${fg.length} 人 <b>${ex(fg)}</b> 元（${S.extraRateForeign}%）｜實領 <b>${sumK('net')}</b> 元｜實際稅額 <b>${sumK('netTax')}</b> 元`;
   $('#winBody').innerHTML = list.slice().reverse().map((w, i) => {
     const p = personById(w.personId) || {}, pr = prizeById(w.prizeId) || {name: '(已刪除獎項)'};
     const ad = w.status === '有效' && p.id ? admOf(p, wmh) : null;
     const nat = p.id ? `<button class="nattag${p.foreign ? ' fgn' : ''}" data-nat="${p.id}" title="點一下切換台籍／外籍">${natText(p)}</button>` : '';
-    const money = ad ? `<td class="num">${fmtMoney(ad.amount)}</td><td class="num">${fmtMoney(ad.extra) || 0}<span class="muted" style="font-size:11px">（${ad.taxable ? extraRateOf(p) + '%' : '不計稅'}）</span></td>` : '<td></td><td></td>';
+    const money = ad ? `<td class="num">${fmtMoney(ad.amount)}</td><td class="num">${fmtMoney(ad.paid)}</td><td class="num">${fmtMoney(ad.extra) || 0}<span class="muted" style="font-size:11px">（${ad.taxable ? extraRateOf(p) + '%' : '不計稅'}）</span></td><td class="num"><b>${fmtMoney(ad.net)}</b></td><td class="num">${fmtMoney(ad.netTax) || 0}</td>` : '<td></td><td></td><td></td><td></td><td></td>';
     const st = w.status === '有效' ? '<span class="tag ok">有效</span>' : `<span class="tag bad" title="${esc(w.voidTime)}">作廢：${esc(w.voidReason)}</span>`;
     return `<tr><td class="num">${list.length - i}</td><td class="num">${w.time}</td><td>${esc(pr.name)}</td><td>${esc(p.unit)}</td><td>${esc(p.name)}</td><td class="num">${esc(p.empId)}</td><td>${nat}</td>${money}
       <td class="num">${esc(p.checkin?.time || '—')}</td><td>${st}</td>
       <td>${w.status === '有效' ? `<button class="btn sm danger" data-wid="${w.id}">作廢</button>` : ''}</td></tr>`;
-  }).join('') || '<tr><td colspan="12" class="muted">尚無得獎紀錄</td></tr>';
+  }).join('') || '<tr><td colspan="15" class="muted">尚無得獎紀錄</td></tr>';
   $('#winBody').querySelectorAll('button[data-wid]').forEach(b => b.onclick = () => voidWinner(b.dataset.wid));
   $('#winBody').querySelectorAll('button[data-nat]').forEach(b => b.onclick = () => { const p = personById(b.dataset.nat); if (p) setForeign([p], !p.foreign); });
   const lf = $('#logFilter'), lcur = lf.value;
@@ -3142,17 +3144,17 @@ $('#btnExport').onclick = () => {
   const wb = XLSX.utils.book_new();
   const order = Object.fromEntries(S.prizes.map((p, i) => [p.id, i]));
   const win = S.winners.slice().sort((a, b) => (order[a.prizeId] ?? 999) - (order[b.prizeId] ?? 999) || a.time.localeCompare(b.time));
-  const rows = [['獎項','獎品內容','單位','姓名','員工編號','籍別','桌次','年資(年)','報到時間','抽出時間','狀態','作廢時間','作廢原因','中獎金額','中獎稅','實領金額','補獎比例','補獎金額']];
+  const rows = [['獎項','獎品內容','單位','姓名','員工編號','籍別','桌次','年資(年)','報到時間','抽出時間','狀態','作廢時間','作廢原因','中獎金額','中獎稅','已領金額','補獎比例','補獎金額','實領金額','實際稅額']];
   const wmx = winPrizeMap();
   win.forEach(w => {
     const p = personById(w.personId) || {}, pr = prizeById(w.prizeId) || {name: '(已刪除獎項)', note: ''};
     const ad = w.status === '有效' && p.id ? admOf(p, wmx) : null;
-    rows.push([pr.name, pr.note, p.unit, p.name, p.empId, p.id ? natText(p) : '', p.table || '', typeof p.years === 'number' ? Math.round(p.years * 10) / 10 : '', p.checkin?.time || '', w.time, w.status, w.voidTime || '', w.voidReason || '', ad ? ad.amount : '', ad ? ad.tax : '', ad ? ad.paid : '', ad ? (ad.taxable ? extraRateOf(p) + '%' : '不計稅') : '', ad ? ad.extra : '']);
+    rows.push([pr.name, pr.note, p.unit, p.name, p.empId, p.id ? natText(p) : '', p.table || '', typeof p.years === 'number' ? Math.round(p.years * 10) / 10 : '', p.checkin?.time || '', w.time, w.status, w.voidTime || '', w.voidReason || '', ad ? ad.amount : '', ad ? ad.tax : '', ad ? ad.paid : '', ad ? (ad.taxable ? extraRateOf(p) + '%' : '不計稅') : '', ad ? ad.extra : '', ad ? ad.net : '', ad ? ad.netTax : '']);
   });
   const ws1 = XLSX.utils.aoa_to_sheet(rows);
-  ws1['!cols'] = [{wch:14},{wch:16},{wch:14},{wch:10},{wch:12},{wch:6},{wch:6},{wch:8},{wch:20},{wch:20},{wch:6},{wch:20},{wch:14},{wch:10},{wch:9},{wch:10},{wch:9},{wch:10}];
+  ws1['!cols'] = [{wch:14},{wch:16},{wch:14},{wch:10},{wch:12},{wch:6},{wch:6},{wch:8},{wch:20},{wch:20},{wch:6},{wch:20},{wch:14},{wch:10},{wch:9},{wch:10},{wch:9},{wch:10},{wch:10},{wch:10}];
   XLSX.utils.book_append_sheet(wb, ws1, '得獎名單');
-  const sum = [['獎項名稱','中獎人數','預設抽獎人數/次','中獎金額','小記','中獎稅','實領金額','補獎金額(台籍每人)','計稅補獎','已抽出','剩餘','已抽出金額','獎品內容']].concat(S.prizes.map(p => {
+  const sum = [['獎項名稱','中獎人數','預設抽獎人數/次','中獎金額','小記','中獎稅','已領金額','補獎金額(台籍每人)','計稅補獎','已抽出','剩餘','已抽出金額','獎品內容']].concat(S.prizes.map(p => {
     const a = p.amount === '' ? '' : Number(p.amount), c = prizeCalc(a, p.taxable !== false), d = drawnCount(p.id);
     return [p.name, p.qty, p.per, a, a === '' ? '' : a * p.qty, p.taxable !== false ? c.tax : 'X', c.paid, p.taxable !== false ? c.extra : 'X', p.taxable !== false ? '是' : '否', d, remaining(p), a === '' ? '' : a * d, p.note];
   }));
