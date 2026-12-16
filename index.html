@@ -662,14 +662,18 @@
 const STORE_KEY = 'cf-weiya-lottery-v1';
 const DRAW_MS = 3000;   // 名單滾動時間
 const FX_MS = 2500;     // 動畫彈窗時間
-// 預設獎項：[名稱, 中獎人數, 每次抽出, 中獎金額, 計稅補獎]（依「尾牙時程表_老闆確認版v2.xlsx」獎項分頁）
+// 預設獎項：[名稱, 中獎人數, 每次抽出, 中獎金額, 計稅補獎]
+// 依「職工福利委員會_收支帳目表v4.xlsx」→「2026年尾牙獎項（董事長改）」：主獎 6 項、加碼 4 項，共 282 名、2,180,000 元
 const PRIZE_TABLE = [
-  ['一馬當先獎', 1, 1, 20000], ['二馬奔騰獎', 5, 5, 16000], ['三馬齊發獎', 20, 10, 12000],
-  ['四馬並進獎', 20, 10, 9000], ['五馬同歡獎', 70, 10, 6000], ['六馬共賞獎', 90, 10, 3000],
-  ['加碼驚喜獎', 1, 1, 20000], ['加碼好運獎', 5, 5, 15000], ['加碼暖心獎', 10, 10, 10000], ['加碼有你獎', 15, 15, 6000],
+  ['六驛同行獎', 90, 15, 5000], ['五驛齊心獎', 70, 15, 8000], ['四驛並進獎', 20, 10, 10000],
+  ['三驛再馳獎', 20, 10, 12000], ['二驛織光獎', 5, 5, 15000], ['一驛領航獎', 1, 1, 20000],
+  ['加碼有你獎', 40, 15, 6000], ['加碼暖光獎', 30, 15, 10000], ['加碼晨光獎', 5, 5, 15000], ['加碼百年獎', 1, 1, 20000],
   ['廠商捐贈', 6, 1, '', false], ['臨時加碼', 8, 1, '', false]
 ];
-const PRIZE_PRESET_VER = 1;
+const PRIZE_PRESET_VER = 2;
+// 2025 版（馬）→ 2026 版（驛）獎項對照：舊資料改名並沿用同一筆獎項（已抽紀錄不會遺失）
+const PRIZE_RENAME_2026 = {'一馬當先獎': '一驛領航獎', '二馬奔騰獎': '二驛織光獎', '三馬齊發獎': '三驛再馳獎', '四馬並進獎': '四驛並進獎',
+  '五馬同歡獎': '五驛齊心獎', '六馬共賞獎': '六驛同行獎', '加碼驚喜獎': '加碼百年獎', '加碼好運獎': '加碼晨光獎', '加碼暖心獎': '加碼暖光獎'};
 // monday 手機自助報到預設值（API Token 需由使用者於「報到」頁自行貼上）
 const MONDAY_PRESET = {ver: 1, values: {
   formUrl: 'https://wkf.ms/4scVLmi',                                   // ① 入口海報 QR
@@ -738,6 +742,22 @@ function migrate(s){
   if (s.sound === undefined) s.sound = true;
   const d = freshState();
   s.prizes.forEach(p => { if (p.amount === undefined) p.amount = ''; if (p.taxable === undefined) p.taxable = true; });
+  // 2026 獎項更新（v2）：舊獎名改為新獎名，名額／金額／每次抽出改為新表，依新表順序排列（其他自訂獎項排在後面）
+  if ((s.prizePresetVer || 0) < 2){
+    const drawn = id => s.winners.filter(w => w.prizeId === id && w.status === '有效').length, changed = [];
+    for (const p of s.prizes) if (PRIZE_RENAME_2026[p.name]) p.name = PRIZE_RENAME_2026[p.name];
+    const main = [];
+    for (const [name, qty, per, amount, taxable] of PRIZE_TABLE.filter(r => r[3] !== '')){
+      let p = s.prizes.find(x => x.name === name);
+      if (!p){ p = {id: uid(), name, qty, per, amount, taxable: taxable !== false, note: ''}; changed.push(`新增 ${name}`); }
+      else if (p.qty !== qty || p.amount !== amount || p.per !== per) changed.push(`${name} ${p.qty}名→${qty}名、${p.amount === '' ? '空白' : p.amount}元→${amount}元`);
+      p.qty = Math.max(qty, drawn(p.id)); p.per = per; p.amount = amount; p.taxable = taxable !== false;
+      main.push(p);
+    }
+    s.prizes = main.concat(s.prizes.filter(p => !main.includes(p)));
+    (s.logs = s.logs || []).push({time: now(), action: '設定', detail: '套用 2026 尾牙獎項（收支帳目表v4・董事長改）：' + (changed.join('、') || '無變更')});
+    s.prizePresetVer = PRIZE_PRESET_VER;
+  }
   // 舊資料套用一次獎金規則：只補空白金額；名額與每次抽出仍為初始值 1 時才更新
   if ((s.prizePresetVer || 0) < PRIZE_PRESET_VER){
     for (const [name, qty, per, amount, taxable] of PRIZE_TABLE){
@@ -2287,7 +2307,7 @@ const STYLES = {
 
 };
 // 有梗系列用的文字
-const DANMAKU = ['抽我抽我🙋','主管先別抽😂','老闆大氣！','+1','666666','求中一馬當先🐴','我今天有洗手🙏','年終加碼！加碼！','這桌還沒中過😭','前面的讓一下','業務部衝啊','我的錢錢💰','中了請喝飲料🧋','手氣好到爆','再抽一次！','說好的大獎呢','笑死','好運旺旺來','尾牙不中獎＝白來','主持人辛苦了👏','喔喔喔喔喔','今年一定中','下一個就是我','福委會讚讚👍','簾上有名！','哈哈獎我先預約'];
+const DANMAKU = ['抽我抽我🙋','主管先別抽😂','老闆大氣！','+1','666666','求中一驛領航🏮','我今天有洗手🙏','年終加碼！加碼！','這桌還沒中過😭','前面的讓一下','業務部衝啊','我的錢錢💰','中了請喝飲料🧋','手氣好到爆','再抽一次！','說好的大獎呢','笑死','好運旺旺來','尾牙不中獎＝白來','主持人辛苦了👏','喔喔喔喔喔','今年一定中','下一個就是我','福委會讚讚👍','簾上有名！','哈哈獎我先預約'];
 const TICKER = '慶豐富 尾牙指數 ▲9.99%　｜　好運股 漲停鎖死　｜　加碼概念股 爆量上攻　｜　哈哈獎 ETF 穩定配息　｜　年終一路長紅 🧧　｜　';
 const AI_LINES = ['> 載入同仁好運資料庫…', '> 分析：年資、桌次、今日穿搭', '> 偵測到「很想中獎」的眼神 ×481', '> 計算今晚手氣指數…', '> 模型信心：99.9%', '> 正在說服老闆加碼…', '> 結論：下一位就是你 😎'];
 const ORDER_KEEP = ['tech', 'curtain', 'ai', 'relay'];
