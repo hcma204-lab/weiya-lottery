@@ -1,0 +1,3150 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>尾牙抽獎系統</title>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/jsQR.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="lib/exceljs.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script>window.XLSX || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>')</script>
+<style>
+  :root{
+    /* 莫蘭迪繽紛色盤 */
+    --rose:#d4a5a5; --sage:#a3b9a2; --blue:#9bb0c4; --mustard:#d9bc8c; --lilac:#b3abc9; --clay:#cfa58e; --teal:#93bdb6; --pink:#d3a9c2;
+    --sand:#e2d3bc;
+    --bg:#23262d; --bg2:#2d313a;
+    --text:#efeae3; --muted:#aca8a1; --line:rgba(163,185,162,.3); --line2:rgba(155,176,196,.2);
+    --glass:rgba(50,55,64,.55); --ok:#a3b9a2; --bad:#d4a5a5; --warn:#d9bc8c;
+    --ink:#3b3a40;
+    --mono:Consolas,"Cascadia Mono","Courier New",monospace;
+    --rainbow:linear-gradient(90deg,var(--rose),var(--mustard),var(--sage),var(--teal),var(--blue),var(--lilac),var(--pink));
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;
+    color:var(--text);min-height:100vh;
+    background:
+      linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0/44px 44px,
+      linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px) 0 0/44px 44px,
+      radial-gradient(ellipse 45% 40% at 10% 8%,rgba(212,165,165,.22),transparent 70%),
+      radial-gradient(ellipse 40% 40% at 50% 0%,rgba(217,188,140,.14),transparent 70%),
+      radial-gradient(ellipse 45% 40% at 92% 12%,rgba(155,176,196,.2),transparent 70%),
+      radial-gradient(ellipse 50% 45% at 8% 92%,rgba(147,189,182,.18),transparent 70%),
+      radial-gradient(ellipse 50% 45% at 92% 90%,rgba(179,171,201,.2),transparent 70%),
+      linear-gradient(160deg,var(--bg2),var(--bg));
+    background-attachment:fixed;
+  }
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:15px}
+  header{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    padding:12px 24px;background:rgba(28,31,36,.6);backdrop-filter:blur(10px);position:relative
+  }
+  header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--rainbow);opacity:.85}
+  header h1{margin:0;font-size:22px;letter-spacing:3px;flex:1;min-width:200px}
+  header h1 span{background:var(--rainbow);-webkit-background-clip:text;background-clip:text;color:transparent}
+  header h1 small{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--muted);margin-left:10px}
+  nav{display:flex;gap:6px;flex-wrap:wrap}
+  nav button,.btn{
+    background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line);
+    padding:8px 14px;border-radius:8px;font-size:15px;transition:.2s
+  }
+  nav button[data-view].active{color:#2a2a2e;font-weight:bold;border-color:transparent;background:var(--c,var(--sage));box-shadow:0 0 16px color-mix(in srgb,var(--c,var(--sage)) 50%,transparent)}
+  .btn:hover,nav button:hover{border-color:var(--sage)}
+  .btn.primary{background:linear-gradient(135deg,var(--sage),var(--teal),var(--blue));color:#23262d;font-weight:bold;border-color:transparent}
+  .btn.danger{color:var(--bad);border-color:rgba(212,165,165,.45)}
+  .btn.sm{padding:4px 10px;font-size:13px}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  main{padding:20px 24px}
+  .view{display:none}
+  .view.active{display:block}
+  .panel{background:var(--glass);border:1px solid var(--line2);border-radius:14px;padding:16px 20px;margin-bottom:16px;backdrop-filter:blur(8px);position:relative}
+  .panel h2{margin:0 0 12px;font-size:18px;color:var(--sand);letter-spacing:1px;display:flex;align-items:center;gap:8px}
+  .panel h2::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--hc,linear-gradient(var(--rose),var(--lilac)))}
+  .muted{color:var(--muted);font-size:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);text-align:left}
+  th{white-space:nowrap}
+  th{color:var(--sage);font-weight:normal;background:rgba(30,33,38,.96);position:sticky;top:0;font-size:14px;letter-spacing:1px;z-index:1}
+  td.num{font-family:var(--mono)}
+  td input{width:100%;background:rgba(0,0,0,.25);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:5px 8px}
+  .field{background:rgba(0,0,0,.25);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:7px 10px}
+  .field:focus,td input:focus{outline:none;border-color:var(--sage);box-shadow:0 0 0 2px rgba(163,185,162,.2)}
+  .tablewrap{max-height:60vh;overflow:auto;border:1px solid var(--line2);border-radius:8px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:13px;margin-right:4px}
+  .tag.ok{background:rgba(163,185,162,.18);color:var(--sage)}
+  .tag.bad{background:rgba(212,165,165,.18);color:var(--rose)}
+  .tag.warn{background:rgba(217,188,140,.18);color:var(--mustard)}
+  .tag.info{background:rgba(155,176,196,.18);color:var(--blue)}
+  .tag.gray{background:rgba(255,255,255,.06);color:var(--muted)}
+  .adm-money{min-width:96px;text-align:right;font-family:var(--mono)}
+  .adm-tbl{min-width:64px}
+  td input.dflt{color:var(--muted);font-style:italic}
+  #peopleTable{min-width:1420px}
+  #peopleTable td{white-space:nowrap}
+  #peopleTable td input.adm-tbl{width:72px}
+  #peopleTable td input.adm-money{width:112px}
+  .admbar{margin-bottom:10px;padding:8px 12px;border:1px dashed var(--line2);border-radius:8px}
+  .admbar b{font-family:var(--mono);color:var(--mustard);font-weight:normal}
+  .tag.haha{background:rgba(179,171,201,.22);color:var(--lilac)}
+  .cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+  @media (max-width:1000px){.cols{grid-template-columns:1fr}}
+
+  /* 抽獎舞台 */
+  .stage{display:grid;grid-template-columns:270px 1fr;gap:22px;min-height:calc(100vh - 110px)}
+  .side-label{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--muted);margin-bottom:8px}
+  .prizelist{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 140px);overflow:auto;padding-right:4px}
+  .prizebtn{
+    text-align:left;background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);
+    border-radius:10px;padding:10px 12px 10px 18px;font-size:16px;display:flex;justify-content:space-between;gap:8px;position:relative;transition:.2s
+  }
+  .prizebtn::before{content:"";position:absolute;left:7px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--pc)}
+  .prizebtn:hover{border-color:var(--pc)}
+  .prizebtn.sel{background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 55%,transparent),color-mix(in srgb,var(--pc) 12%,transparent));border-color:var(--pc);box-shadow:0 0 16px color-mix(in srgb,var(--pc) 40%,transparent);font-weight:bold}
+  .prizebtn.sel::before{width:4px;height:auto;top:8px;bottom:8px;margin:0;border-radius:2px;background:#fff}
+  .prizebtn.done{opacity:.4}
+  .prizebtn small{font-family:var(--mono);font-size:13px;white-space:nowrap;color:inherit;opacity:.75}
+  .stagemain{display:flex;flex-direction:column;align-items:center;gap:12px;padding:4px 0}
+  .stats{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .stat{border:1px solid var(--line2);border-top:3px solid var(--sc);background:rgba(255,255,255,.04);border-radius:10px;padding:3px 14px;font-size:12px;color:var(--muted);text-align:center;min-width:96px}
+  .stat b{display:block;font-family:var(--mono);color:var(--sc);font-size:20px;font-weight:normal;line-height:1.2}
+  .prizetitle{font-size:clamp(30px,4.2vw,58px);line-height:1.15;font-weight:bold;letter-spacing:8px;text-align:center;
+    background:linear-gradient(90deg,var(--pc,var(--rose)),var(--sand) 50%,var(--pc2,var(--blue)));-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 20px rgba(0,0,0,.25))}
+  .prizenote{color:var(--muted);font-size:17px;text-align:center}
+  .prizenote:empty,.stagewarn:empty,.perinfo:empty{display:none}
+  .prizenote b{color:var(--mustard);font-family:var(--mono);font-weight:normal}
+  .slots{display:grid;gap:14px;width:100%;justify-content:center;align-content:center;flex:none}
+  .slots .placeholder{grid-column:1/-1;align-self:center}
+  .card{
+    --cc:var(--sage);
+    background:linear-gradient(160deg,rgba(60,66,76,.88),rgba(40,44,51,.92));border-radius:16px;
+    border:1px solid color-mix(in srgb,var(--cc) 60%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.35);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--card-pad,14px) 8px;position:relative;
+    min-height:0;min-width:0;overflow:hidden;transition:background .3s
+  }
+  .card::before,.card::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--cc);opacity:.9}
+  .card::before{top:6px;left:6px;border-right:none;border-bottom:none}
+  .card::after{bottom:6px;right:6px;border-left:none;border-top:none}
+  .card .unit{font-size:var(--fs-unit,20px);color:var(--cc);letter-spacing:.1em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .card .name{font-size:var(--fs-name,48px);font-weight:bold;letter-spacing:.08em;line-height:1.2;color:var(--text);white-space:nowrap;max-width:100%}
+  .card .eid{font-size:var(--fs-unit,20px);color:var(--blue);font-family:var(--mono);letter-spacing:.12em}
+  .card.rolling .name{opacity:.75;filter:blur(.4px)}
+  .card.rolling .scan{position:absolute;left:0;right:0;height:40%;top:-40%;
+    background:linear-gradient(transparent,color-mix(in srgb,var(--cc) 30%,transparent),transparent);animation:scan 1s linear infinite}
+  @keyframes scan{to{top:100%}}
+  /* 揭曉：轉為繽紛淺色卡 */
+  .card.win{
+    background:linear-gradient(150deg,color-mix(in srgb,var(--cc) 55%,#f6f1ea),#f6f1ea 70%,color-mix(in srgb,var(--cc) 25%,#f6f1ea));
+    border:2px solid var(--cc);
+    box-shadow:0 0 0 4px color-mix(in srgb,var(--cc) 25%,transparent),0 0 40px color-mix(in srgb,var(--cc) 45%,transparent),0 12px 30px rgba(0,0,0,.35);
+    animation:pop .5s ease-out}
+  .card.win::before,.card.win::after{border-color:color-mix(in srgb,var(--cc) 70%,#555)}
+  .card.win .unit{color:color-mix(in srgb,var(--cc) 55%,#3b3a40)}
+  .card.win .name{color:var(--ink)}
+  .card.win .eid{color:#6b6870}
+  .card.voided{opacity:.3}
+  .card.voided .name{text-decoration:line-through}
+  .card .voidbtn{position:absolute;top:8px;right:10px;font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid #b07070;background:#fff;color:#b07070;display:none}
+  .card.win:hover .voidbtn{display:block}
+  @keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+  .placeholder{font-size:24px;color:var(--muted);text-align:center;padding:40px;letter-spacing:2px}
+  .placeholder span{font-family:var(--mono);font-size:13px;display:block;margin-top:8px;opacity:.7;letter-spacing:3px}
+  .controls{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .perinfo{font-size:15px;color:var(--muted)}
+  .perinfo b{font-family:var(--mono);color:var(--mustard);font-size:22px;font-weight:normal;margin:0 4px}
+  .drawbtn{
+    font-size:26px;font-weight:bold;padding:12px 56px;border-radius:50px;border:1px solid rgba(255,255,255,.3);
+    background:linear-gradient(120deg,var(--rose),var(--mustard) 30%,var(--sage) 55%,var(--blue) 80%,var(--lilac));background-size:200% 100%;
+    color:#2a2a2e;letter-spacing:8px;animation:shimmer 6s ease-in-out infinite alternate;
+    box-shadow:0 0 0 4px rgba(255,255,255,.06),0 0 34px rgba(179,171,201,.4),0 8px 24px rgba(0,0,0,.35);transition:box-shadow .2s
+  }
+  @keyframes shimmer{to{background-position:100% 0}}
+  .drawbtn:hover:not(:disabled){box-shadow:0 0 0 6px rgba(255,255,255,.1),0 0 50px rgba(212,165,165,.5),0 8px 24px rgba(0,0,0,.35)}
+  .drawbtn:active{transform:translateY(2px)}
+  .drawbtn:disabled{filter:grayscale(.85);opacity:.45;cursor:not-allowed;animation:none}
+  .progress{width:min(600px,90%);height:4px;background:rgba(255,255,255,.07);border-radius:2px;overflow:hidden}
+  .progress i{display:block;height:100%;width:0;background:var(--rainbow)}
+  .stagewarn{color:var(--rose);font-size:15px;text-align:center;min-height:20px}
+  body.fs header,body.fs .prizelist-col{display:none}
+  body.fs .stage{grid-template-columns:1fr;min-height:calc(100vh - 20px)}
+  body.fs main{padding:10px}
+  body.fs .stats{display:none}
+  canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:80}
+  /* 全螢幕背景動畫：後層在畫面內容後方、前層飄在卡片前方（揭曉前淡出） */
+  canvas.fxcv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+  canvas#fxBg{z-index:0}
+  canvas#fxFront{z-index:60}
+  header,main{position:relative;z-index:1}
+  body.fxbg-on .card.rolling{background:linear-gradient(160deg,rgba(60,66,76,.62),rgba(40,44,51,.72))}
+  .fxchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .fxchips .grp{font-size:12px;color:var(--muted);letter-spacing:2px;margin:0 2px 0 10px}
+  .fxchips .grp:first-child{margin-left:0}
+  .fxchip{border-radius:20px}
+  .fxchip.on{background:linear-gradient(135deg,var(--sage),var(--blue));color:#23262d;font-weight:bold;border-color:transparent}
+  .nattag{font:inherit;font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--muted);cursor:pointer;white-space:nowrap}
+  .nattag.fgn{color:#2a2a2e;background:var(--mustard);border-color:transparent;font-weight:bold}
+  .bgmbtn.on{background:linear-gradient(135deg,var(--sage),var(--blue));color:#23262d;font-weight:bold;border-color:transparent}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(30,33,38,.95);border:1px solid var(--line);color:var(--text);padding:10px 20px;border-radius:8px;z-index:90;opacity:0;transition:opacity .3s;pointer-events:none}
+  .toast.show{opacity:1}
+  .fsexit{position:fixed;top:10px;right:10px;z-index:40;display:none}
+  body.fs .fsexit{display:block}
+
+  /* 報到 */
+  .scanbox{display:flex;gap:10px}
+  .scanbox input{flex:1;min-width:0;font-size:26px;padding:14px 18px;font-family:var(--mono);letter-spacing:3px;border-radius:12px;border:2px solid var(--teal);background:rgba(0,0,0,.3);color:var(--text)}
+  .scanbox input:focus{outline:none;box-shadow:0 0 0 4px rgba(147,189,182,.25)}
+  .result{margin-top:14px;border-radius:14px;padding:20px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    border:2px dashed var(--line2);color:var(--muted);transition:background .2s}
+  .result .r-msg{font-size:22px;font-weight:bold;letter-spacing:2px}
+  .result .r-name{font-size:52px;font-weight:bold;letter-spacing:6px;line-height:1.2}
+  .result .r-sub{font-size:18px;font-family:var(--mono);opacity:.85}
+  .result.ok{background:color-mix(in srgb,var(--sage) 85%,#fff);border:2px solid var(--sage);color:#26352a}
+  .result.warn{background:color-mix(in srgb,var(--mustard) 85%,#fff);border:2px solid var(--mustard);color:#47391f}
+  .result.haha{background:color-mix(in srgb,var(--lilac) 80%,#fff);border:2px solid var(--lilac);color:#36304a}
+  .result.err{background:color-mix(in srgb,var(--rose) 85%,#fff);border:2px solid var(--rose);color:#4a2626}
+  .result.flash{animation:flash .35s}
+  @keyframes flash{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:none}}
+  .cands{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+  .cand{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line2);border-radius:8px;background:rgba(255,255,255,.03)}
+  .cand .nm{flex:1}
+  .bigstat{display:flex;align-items:baseline;gap:10px;font-family:var(--mono)}
+  .bigstat b{font-size:48px;font-weight:normal;color:var(--teal)}
+  .bigstat span{font-size:20px;color:var(--muted)}
+  .bar{height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0 4px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--sage),var(--mustard))}
+  .minibar{display:inline-block;width:80px;height:6px;border-radius:3px;background:rgba(255,255,255,.08);vertical-align:middle;overflow:hidden;margin-right:6px}
+  .minibar i{display:block;height:100%;background:var(--teal)}
+  #camWrap{display:none;margin-top:12px;position:relative;max-width:420px}
+  #camWrap video{width:100%;border-radius:12px;border:2px solid var(--teal);display:block}
+  #camWrap .aim{position:absolute;inset:18%;border:3px solid rgba(255,255,255,.8);border-radius:14px;box-shadow:0 0 0 2000px rgba(0,0,0,.25);pointer-events:none}
+
+  /* 後台：動畫設定 */
+  .fxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  .fxitem{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.02)}
+  .fxitem .ico{font-size:28px;width:40px;text-align:center}
+  .fxitem img{width:48px;height:48px;object-fit:cover;border-radius:6px}
+  .fxitem .meta{flex:1;min-width:0}
+  .fxitem .meta div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fxitem .meta small{color:var(--muted)}
+
+  /* 抽獎動畫彈窗 */
+  #fxLayer{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(20,22,26,.45);backdrop-filter:blur(2px)}
+  #fxLayer.show{display:flex}
+  .fxbox{width:min(420px,86vw);aspect-ratio:1/1.08;border-radius:22px;position:relative;overflow:hidden;
+    background:linear-gradient(160deg,#3c424c,#2b2f37);
+    box-shadow:0 0 0 3px rgba(255,255,255,.06),0 0 60px rgba(179,171,201,.35),0 20px 50px rgba(0,0,0,.5);
+    animation:fxin .35s cubic-bezier(.2,1.4,.4,1)}
+  .fxbox::before{content:"";position:absolute;inset:0;border-radius:22px;padding:2px;background:var(--rainbow);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:2}
+  #fxLayer.out .fxbox{animation:fxout .3s ease-in forwards}
+  @keyframes fxin{from{transform:scale(.3) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+  @keyframes fxout{to{transform:scale(.6);opacity:0}}
+  .fxstage{position:absolute;inset:0 0 18% 0;overflow:hidden}
+  .fxcap{position:absolute;left:0;right:0;bottom:0;height:18%;display:flex;flex-direction:column;align-items:center;justify-content:center;border-top:1px solid var(--line2);background:rgba(0,0,0,.2)}
+  .fxcap b{font-size:22px;letter-spacing:4px;background:var(--rainbow);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .fxcap small{font-family:var(--mono);font-size:11px;letter-spacing:3px;color:var(--muted)}
+  .fxstage .c{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+  .fxstage .e{position:absolute;line-height:1}
+  .fxstage img.gif{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .fx-cute .pony{font-size:130px;animation:bounce .45s ease-in-out infinite alternate;transform-origin:50% 100%}
+  @keyframes bounce{0%{transform:translate(-50%,-30%) scale(1.15,.85)}100%{transform:translate(-50%,-75%) scale(.92,1.08)}}
+  .fx-cute .e{bottom:-40px;animation:floatup 1.8s ease-out infinite}
+  @keyframes floatup{0%{transform:translateY(0) scale(.6);opacity:0}20%{opacity:1}100%{transform:translateY(-360px) scale(1.2) rotate(20deg);opacity:0}}
+  .fx-dizzy .pony{font-size:120px;animation:dizzy .9s linear infinite}
+  @keyframes dizzy{0%{transform:translate(-50%,-50%) rotate(0) scale(1)}25%{transform:translate(-40%,-55%) rotate(90deg) scale(1.15)}50%{transform:translate(-50%,-45%) rotate(180deg) scale(.9)}75%{transform:translate(-60%,-55%) rotate(270deg) scale(1.1)}100%{transform:translate(-50%,-50%) rotate(360deg) scale(1)}}
+  .fx-dizzy .orbit{position:absolute;left:50%;top:50%;width:250px;height:250px;margin:-125px 0 0 -125px;animation:spin 1.4s linear infinite}
+  .fx-dizzy .orbit span{position:absolute;font-size:34px}
+  .fx-dizzy .sweat{font-size:40px;animation:sweat .6s ease-in infinite}
+  @keyframes sweat{0%{transform:translate(0,0);opacity:1}100%{transform:translate(30px,60px);opacity:0}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .fx-tech .ring{position:absolute;left:50%;top:50%;border-radius:50%;border:2px dashed var(--sage)}
+  .fx-tech .r1{width:250px;height:250px;margin:-125px;animation:spin 3s linear infinite;border-color:var(--teal)}
+  .fx-tech .r2{width:190px;height:190px;margin:-95px;border-color:var(--lilac);border-style:dotted;border-width:3px;animation:spin 2s linear infinite reverse}
+  .fx-tech .r3{width:130px;height:130px;margin:-65px;border:3px solid transparent;border-top-color:var(--rose);border-bottom-color:var(--mustard);animation:spin .8s linear infinite}
+  .fx-tech .core{font-family:var(--mono);font-size:30px;font-weight:bold;color:var(--sand);letter-spacing:2px;animation:glitch .25s steps(2) infinite}
+  @keyframes glitch{0%{text-shadow:2px 0 var(--rose),-2px 0 var(--blue)}50%{text-shadow:-3px 1px var(--pink),3px -1px var(--teal)}100%{text-shadow:1px -1px var(--blue),-1px 1px var(--mustard)}}
+  .fx-tech .bin{font-family:var(--mono);font-size:13px;opacity:.5;writing-mode:vertical-rl;top:-60%;animation:rain 1.6s linear infinite}
+  @keyframes rain{to{top:110%}}
+  .fx-red .e{top:-60px;animation:fall 1.6s linear infinite}
+  @keyframes fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(520px) rotate(360deg)}}
+  .fx-red .core{font-size:44px;font-weight:bold;letter-spacing:6px;color:var(--mustard);text-shadow:0 0 20px rgba(212,165,165,.7);white-space:nowrap;animation:pulse .5s ease-in-out infinite alternate}
+  @keyframes pulse{from{transform:translate(-50%,-50%) scale(.92)}to{transform:translate(-50%,-50%) scale(1.1)}}
+  .fx-dance .d1,.fx-dance .d2{position:absolute;bottom:22%;font-size:100px;line-height:1}
+  .fx-dance .d1{left:14%;animation:dance .4s ease-in-out infinite alternate}
+  .fx-dance .d2{right:14%;animation:dance .4s ease-in-out infinite alternate-reverse}
+  @keyframes dance{0%{transform:translateY(0) rotate(-12deg)}100%{transform:translateY(-30px) rotate(12deg)}}
+  .fx-dance .ball{position:absolute;left:50%;top:6%;font-size:60px;margin-left:-30px;animation:spin 1.2s linear infinite}
+  .fx-dance .e{bottom:20%;animation:note 1.4s ease-out infinite}
+  @keyframes note{0%{transform:translate(0,0);opacity:0}20%{opacity:1}100%{transform:translate(var(--dx),-220px) rotate(25deg);opacity:0}}
+  .fx-dance .light{position:absolute;left:50%;top:14%;width:420px;height:420px;margin-left:-210px;
+    background:conic-gradient(from 0deg,rgba(212,165,165,.3),transparent 10%,rgba(217,188,140,.3) 20%,transparent 30%,rgba(163,185,162,.3) 40%,transparent 50%,rgba(155,176,196,.3) 60%,transparent 70%,rgba(179,171,201,.3) 80%,transparent 90%);
+    border-radius:50%;animation:spin 3s linear infinite}
+  .fx-race .ground{position:absolute;left:0;right:0;bottom:22%;height:4px;background:repeating-linear-gradient(90deg,var(--mustard) 0 30px,transparent 30px 60px);animation:road .3s linear infinite}
+  @keyframes road{to{background-position:-60px 0}}
+  .fx-race .rider{position:absolute;bottom:24%;font-size:110px;line-height:1;animation:gallop 1.25s linear infinite}
+  @keyframes gallop{0%{left:-35%}100%{left:105%}}
+  .fx-race .rider i{display:inline-block;font-style:normal;transform:scaleX(-1);animation:hop .18s ease-in-out infinite alternate}
+  @keyframes hop{to{transform:scaleX(-1) translateY(-14px)}}
+  .fx-race .flag{position:absolute;right:6%;bottom:24%;font-size:56px}
+  .fx-race .dust{position:absolute;bottom:23%;font-size:40px;animation:gallop 1.25s linear infinite,fade .3s infinite alternate}
+  @keyframes fade{to{opacity:.2}}
+  .fx-race .speed{position:absolute;height:2px;animation:streak .5s linear infinite}
+  @keyframes streak{from{transform:translateX(420px)}to{transform:translateX(-420px)}}
+
+  @media (max-width:800px){
+    .stage{grid-template-columns:1fr}
+    .prizelist{max-height:200px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="hTitle">尾牙抽獎</span><small>LUCKY DRAW SYSTEM</small></h1>
+  <nav>
+    <button data-view="checkin" style="--c:var(--teal)">報到</button>
+    <button data-view="stage" class="active" style="--c:var(--rose)">抽獎舞台</button>
+    <button data-view="people" style="--c:var(--mustard)">名單匯入</button>
+    <button data-view="prizes" style="--c:var(--lilac)">後台設定</button>
+    <button data-view="history" style="--c:var(--blue)">得獎歷程</button>
+    <button id="btnFs">全螢幕投影</button>
+  </nav>
+</header>
+<button class="btn sm fsexit" id="btnFsExit">離開全螢幕</button>
+
+<main>
+  <!-- 報到 -->
+  <section class="view" id="view-checkin">
+    <div class="cols">
+      <div>
+        <div class="panel" style="--hc:var(--teal)">
+          <h2>進場報到</h2>
+          <p class="muted" style="margin-top:0">掃描槍掃描員工證條碼／QR Code，或直接輸入員工編號後按 Enter。輸入姓名可搜尋後手動報到。</p>
+          <div class="scanbox">
+            <input id="scanInput" placeholder="掃描或輸入員工編號" autocomplete="off">
+            <button class="btn primary" id="btnScan">報到</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btnCam">📷 開啟鏡頭掃描 QR</button>
+            <label class="muted"><input type="checkbox" id="setSound" checked> 提示音</label>
+          </div>
+          <div id="camWrap"><video id="camVideo" playsinline muted></video><div class="aim"></div></div>
+          <div class="result" id="scanResult"><div class="r-msg">等待掃描…</div><div class="r-sub">READY</div></div>
+          <div class="cands" id="cands"></div>
+        </div>
+        <div class="panel" style="--hc:var(--rose)" id="susPanel">
+          <h2>可疑報到（待審核） <span class="tag bad" id="susCount">0</span></h2>
+          <p class="muted" style="margin-top:0">雲端表單中不符規則的回覆不會自動報到，請工作人員確認本人後「核准」或「駁回」。</p>
+          <div class="row" style="margin-bottom:8px">
+            <select class="field" id="susFilter"><option value="待審">待審</option><option value="">全部</option><option value="已核准">已核准</option><option value="已駁回">已駁回</option></select>
+          </div>
+          <div class="tablewrap" style="max-height:40vh"><table>
+            <thead><tr><th>填寫時間</th><th>員工編號</th><th>填寫姓名</th><th>帳號</th><th>原因</th><th>狀態</th><th></th></tr></thead>
+            <tbody id="susBody"></tbody>
+          </table></div>
+        </div>
+        <div class="panel" style="--hc:var(--mustard)">
+          <h2>最近報到</h2>
+          <div class="tablewrap" style="max-height:40vh"><table>
+            <thead><tr><th>時間</th><th>單位</th><th>姓名</th><th>員工編號</th><th>方式</th><th></th></tr></thead>
+            <tbody id="recentBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+      <div>
+        <div class="panel" style="--hc:var(--sage)">
+          <h2>報到統計</h2>
+          <div class="bigstat"><b id="ckNum">0</b><span>/ <span id="ckTotal">0</span> 人</span><span id="ckRate" style="margin-left:auto"></span></div>
+          <div class="bar"><i id="ckBar" style="width:0"></i></div>
+          <div class="muted" id="ckSub"></div>
+          <div class="tablewrap" style="max-height:38vh;margin-top:12px"><table>
+            <thead><tr><th>單位</th><th>已報到</th><th>總數</th><th>報到率</th></tr></thead>
+            <tbody id="unitBody"></tbody>
+          </table></div>
+        </div>
+        <div class="panel" style="--hc:var(--lilac)">
+          <h2>報到工具</h2>
+          <div class="row">
+            <button class="btn" id="btnQrPrint">🖨 列印員工報到 QR Code</button>
+            <button class="btn" id="btnGoQr">下載個人 QR／Excel →</button>
+            <button class="btn" id="btnCkExport">匯出報到名單 Excel</button>
+            <button class="btn" id="btnHahaExport">匯出哈哈獎名單</button>
+            <label class="btn">合併其他報到台資料<input type="file" id="ckMergeInput" accept=".xlsx,.xls,.csv" hidden></label>
+          </div>
+          <p class="muted">多台電腦同時報到時：各報到台結束後按「匯出報到名單 Excel」，再於抽獎主機按「合併其他報到台資料」匯入，只會新增報到，不影響得獎紀錄。</p>
+        </div>
+        <div class="panel" style="--hc:var(--blue)">
+          <h2>手機自助報到</h2>
+          <p class="muted" style="margin-top:0">員工用手機掃 QR → 開啟「手機報到頁」或「Google 表單」輸入員工編號＋姓名 → 系統同步後自動報到；不符規則者進入「可疑報到」待審。</p>
+          <div class="muted" style="margin:10px 0 4px">① 入口海報 QR 網址（手機報到頁網址或 Google 表單網址）</div>
+          <div class="row">
+            <input class="field" id="formUrl" placeholder="https://script.google.com/macros/s/…/exec 或 https://forms.gle/…" style="flex:1;min-width:200px">
+            <button class="btn" id="btnPoster">🖨 入口 QR 海報</button>
+          </div>
+          <div class="muted" style="margin:12px 0 4px">② 同步來源（可同時使用兩個）</div>
+          <div class="row" style="margin-bottom:6px">
+            <span class="tag info" style="min-width:86px;text-align:center">手機報到頁</span>
+            <input class="field" id="mobileSyncUrl" placeholder="…/exec?mode=csv&key=你的SYNC_KEY" style="flex:1;min-width:200px">
+          </div>
+          <div class="row">
+            <span class="tag info" style="min-width:86px;text-align:center">Google 表單</span>
+            <input class="field" id="formCsvUrl" placeholder="表單回覆試算表網址 https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:200px">
+          </div>
+          <div class="row" style="margin-top:6px">
+            <span class="tag info" style="min-width:86px;text-align:center">monday 看板</span>
+            <input class="field" id="mondayBoard" placeholder="看板網址 https://….monday.com/boards/123456" style="flex:1;min-width:200px">
+            <input class="field" id="mondayToken" type="password" placeholder="monday API Token" style="width:180px" autocomplete="off">
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn primary" id="btnSync">立即同步</button>
+            <label class="muted"><input type="checkbox" id="formAuto"> 每 30 秒自動同步</label>
+            <label class="btn sm">或匯入回覆檔案（xlsx／csv）<input type="file" id="formFile" accept=".xlsx,.xls,.csv" hidden></label>
+          </div>
+          <div class="muted" id="formStatus" style="margin-top:6px"></div>
+          <div class="muted" style="margin:12px 0 4px">③ 自助報到開放時間（時間外的回覆列為可疑）</div>
+          <div class="row">
+            <input class="field" type="datetime-local" id="ckStart"> <span class="muted">至</span>
+            <input class="field" type="datetime-local" id="ckEnd">
+          </div>
+          <div class="muted" style="margin:12px 0 4px">④ 個人報到證 QR 預填（掃了直接帶入本人編號）</div>
+          <div class="row" style="margin-bottom:6px">
+            <span class="tag info" style="min-width:86px;text-align:center">手機報到頁</span>
+            <input class="field" id="mobileUrl" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;min-width:200px">
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <span class="tag info" style="min-width:86px;text-align:center">monday 表單</span>
+            <input class="field" id="mondayFormUrl" placeholder="https://wkf.ms/… 或 https://forms.monday.com/forms/…（員工編號題目需開啟網址預填 empid）" style="flex:1;min-width:200px">
+          </div>
+          <div class="row">
+            <span class="tag info" style="min-width:86px;text-align:center">表單預填</span>
+            <input class="field" id="formPrefill" placeholder="Google 表單預填連結，員工編號填 EMPID、姓名填 NAME" style="flex:1;min-width:200px">
+          </div>
+          <p class="muted" style="margin:6px 0 0">設定後到「名單匯入 → 員工報到 QR Code」選擇 QR 內容再下載。報到台掃描槍掃這類 QR 也能直接報到。</p>
+          <details style="margin-top:12px"><summary class="muted" style="cursor:pointer">設定步驟</summary>
+            <ol class="muted" style="line-height:1.8;padding-left:20px">
+              <li><b>手機報到頁</b>：依「手機自助報到頁_GoogleAppsScript／部署說明.md」部署，取得 <code>…/exec</code> 網址，填入 ①、④「手機報到頁」；同步網址為 <code>…/exec?mode=csv&amp;key=SYNC_KEY</code>，填入 ②。試算表不需公開。</li>
+              <li><b>Google 表單</b>：兩題簡答「員工編號」「姓名」（必填）→「回覆」連結至試算表 → 試算表「共用」改為「知道連結的任何人：檢視者」，網址填入 ②「Google 表單」。</li>
+              <li><b>表單預填連結</b>：表單右上「⋮ → 取得預先填入的連結」，員工編號欄填 <code>EMPID</code>、姓名欄填 <code>NAME</code> → 取得連結 → 複製，填入 ④「表單預填」。</li>
+              <li><b>monday 表單</b>：表單網址（如 https://wkf.ms/…）填入 ① 與 ④「monday 表單」；「輸入員工編號」題目需開啟「預先填入 → 網址參數 empid」，員工掃個人報到證即自動帶入編號。看板網址填入 ②「monday 看板」；API Token 在 monday 右上頭像 →「開發者（Developers）」→「我的存取權杖（My access tokens）」複製。系統讀取欄名含「員工編號」的欄位，若看板有「姓名」欄則一併比對姓名。Token 只存在這台電腦的瀏覽器，不會寫入備份檔。</li>
+              <li>若公司使用 Microsoft 365：可改用 Microsoft Forms 並設「只有組織內的人員可回應」，回覆帶公司帳號；結果下載 Excel 後用「匯入回覆檔案」。</li>
+            </ol>
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 抽獎舞台 -->
+  <section class="view active" id="view-stage">
+    <div class="stage">
+      <div class="prizelist-col">
+        <div class="side-label">PRIZES ／ 選擇獎項</div>
+        <div class="prizelist" id="prizeList"></div>
+      </div>
+      <div class="stagemain">
+        <div class="stats">
+          <div class="stat" style="--sc:var(--blue)">名單總數<b id="stTotal">0</b></div>
+          <div class="stat" style="--sc:var(--teal)">已報到<b id="stCk">0</b></div>
+          <div class="stat" style="--sc:var(--rose)">已中獎<b id="stWon">0</b></div>
+          <div class="stat" style="--sc:var(--mustard)">可抽人數<b id="stPool">0</b></div>
+          <div class="stat" style="--sc:var(--lilac)">哈哈獎<b id="stHaha">0</b></div>
+        </div>
+        <div class="prizetitle" id="curPrize">請先匯入名單</div>
+        <div class="prizenote" id="curNote"></div>
+        <div class="slots" id="slots"></div>
+        <div class="progress"><i id="prog"></i></div>
+        <div class="stagewarn" id="stageWarn"></div>
+        <div class="controls">
+          <div class="perinfo" id="perInfo"></div>
+          <button class="drawbtn" id="btnDraw">開始抽獎</button>
+          <button class="btn sm bgmbtn" id="btnBgm" title="持續播放背景音樂；抽獎時自動漸強、揭曉收尾">🎵 氛圍音樂</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 名單匯入 -->
+  <section class="view" id="view-people">
+    <div class="panel" style="--hc:var(--mustard)">
+      <h2>匯入 Excel 名單</h2>
+      <p class="muted">支援 .xlsx / .xls / .csv。第一列須為欄位名稱：<b>單位</b>、<b>姓名</b>、<b>員工編號</b>、<b>年資</b>、<b>桌次</b>（年數如 0.5、3；或「2年3個月」；或到職日 2025/03/01）；選填欄位 <b>籍別</b>（填「台籍／外籍」或國名；沒有此欄時，姓名沒有中文字者視為外籍，匯入後可在名單中修改）、<b>報到時間</b>（有值即視為已報到，可用於事先報到或還原）。</p>
+      <div class="row">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="field">
+        <button class="btn" id="btnTemplate">下載空白範本</button>
+      </div>
+    </div>
+    <div class="panel" id="mapPanel" style="display:none;--hc:var(--rose)">
+      <h2>欄位對應與檢查</h2>
+      <div class="row" id="mapRow"></div>
+      <div id="checkMsg" style="margin:12px 0"></div>
+      <div class="row">
+        <button class="btn primary" id="btnConfirmImport">確認匯入</button>
+        <button class="btn" id="btnCancelImport">取消</button>
+      </div>
+    </div>
+    <div class="panel" style="--hc:var(--teal)">
+      <h2>員工報到 QR Code（事前發放用）</h2>
+      <p class="muted" style="margin-top:0">依匯入的名單替每人產生一組 QR Code。內容可選「員工編號」（報到台掃描）或「手機報到頁／表單預填連結」（員工自己用手機掃即可報到，報到台掃描槍也能讀）。</p>
+      <div class="row" style="margin-bottom:10px">
+        <label class="muted">範圍
+          <select class="field qrUnit" id="qrUnit"><option value="">全部單位</option></select>
+        </label>
+        <label class="muted">QR 內容
+          <select class="field" id="qrMode">
+            <option value="id">員工編號（報到台掃描用）</option>
+            <option value="mobile">手機報到頁連結（自動帶入編號）</option>
+            <option value="monday">monday 表單連結（自動帶入編號）</option>
+            <option value="form">Google 表單預填連結</option>
+          </select>
+        </label>
+        <span class="muted" id="qrCount"></span>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="btnQrCards">① 下載個人報到證 PNG（ZIP）</button>
+        <button class="btn" id="btnQrExcel">② 下載 Excel（每列附 QR 圖）</button>
+        <button class="btn" id="btnQrPrint2">③ 列印 QR 名牌</button>
+      </div>
+      <p class="muted" style="margin-bottom:0">① 每人一張圖檔（檔名：員工編號_單位_姓名.png），可用 Email／LINE 個別發送，員工報到時出示手機畫面；
+        ② 給福委會核對、交接或請各單位窗口轉發；③ 印出後裁切成名牌或桌卡。</p>
+      <div class="bar" id="qrProg" style="display:none"><i style="width:0"></i></div>
+    </div>
+    <div class="panel" style="--hc:var(--blue)">
+      <h2>目前名單 <span class="muted" id="peopleCount"></span></h2>
+      <div class="row" style="margin-bottom:10px">
+        <input class="field" id="peopleSearch" placeholder="搜尋單位／姓名／員工編號" style="width:280px">
+        <select class="field" id="peopleFilter">
+          <option value="">全部</option><option value="ck">已報到</option><option value="nock">未報到</option>
+          <option value="pool">可抽獎</option><option value="won">已中獎</option><option value="haha">哈哈獎（年資未滿）</option><option value="award">有獎項（行政作業）</option><option value="fgn">外籍</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom:10px;padding:8px 12px;border:1px dashed var(--line2);border-radius:8px">
+        <span class="muted">後台報到：已勾選 <b id="selCount" style="color:var(--teal)">0</b> 人</span>
+        <button class="btn sm primary" id="btnBatchCk">✔ 批次報到</button>
+        <button class="btn sm danger" id="btnBatchUnck">批次取消報到</button>
+        <button class="btn sm" id="btnSelClear">清除勾選</button>
+        <button class="btn sm" id="btnSetFgn">設為外籍</button>
+        <button class="btn sm" id="btnSetTw">設為台籍</button>
+        <span class="muted">可先用篩選（如「未報到」、單位搜尋）縮小範圍，再按表頭勾選全部。</span>
+      </div>
+      <div class="row admbar">
+        <span class="muted">尾牙後行政作業：</span>
+        <span class="muted" id="admSum"></span>
+        <button class="btn sm primary" id="btnAdmExport">匯出行政作業 Excel</button>
+        <span class="muted">獎項與金額依獎金規則自動帶入（中獎稅、台籍／外籍補獎比例於「後台設定 → 系統設定」），可逐人修改；清空欄位即恢復預設。籍別欄點一下可切換台籍／外籍。</span>
+      </div>
+      <div class="tablewrap"><table id="peopleTable"><thead><tr><th style="width:36px"><input type="checkbox" id="selAll" title="勾選目前篩選結果全部"></th><th>#</th><th>單位</th><th>姓名</th><th>員工編號</th><th title="點一下可切換台籍／外籍">籍別</th><th>年資</th><th>桌次</th><th>報到</th><th>抽獎狀態</th><th>獎項名稱</th><th>中獎金額</th><th>中獎稅</th><th>實領金額</th><th>補獎金額</th></tr></thead><tbody id="peopleBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- 後台設定 -->
+  <section class="view" id="view-prizes">
+    <div class="panel" style="--hc:var(--rose)">
+      <h2>新增獎項（抽獎中途也可新增）</h2>
+      <div class="row">
+        <input class="field" id="newPrizeName" placeholder="獎項名稱，例如：董事長加碼獎" style="width:230px">
+        <label class="muted">名額 <input class="field" id="newPrizeQty" type="number" min="1" value="1" style="width:80px"></label>
+        <label class="muted">每次抽出 <input class="field" id="newPrizePer" type="number" min="1" max="50" value="1" style="width:80px"></label>
+        <label class="muted">中獎金額 <input class="field" id="newPrizeAmount" type="number" min="0" placeholder="元" style="width:110px"></label>
+        <input class="field" id="newPrizeNote" placeholder="獎品內容（選填）" style="width:240px">
+        <button class="btn primary" id="btnAddPrize">新增獎項</button>
+      </div>
+    </div>
+    <div class="panel" style="--hc:var(--mustard)">
+      <h2>獎項清單</h2>
+      <p class="muted">「每次抽出」決定舞台按一次抽幾人（1～50），若剩餘名額或可抽人數較少則以較少者為準。名額不能少於已抽出人數；已有得獎紀錄的獎項無法刪除。</p>
+      <div class="row" style="margin-bottom:10px">
+        <span class="muted">一次套用全部獎項：每次抽出</span>
+        <input class="field" id="allPer" type="number" min="1" max="50" value="1" style="width:80px">
+        <span class="muted">名</span>
+        <button class="btn sm" id="btnAllPer">套用</button>
+        <label class="btn sm" style="margin-left:auto">📥 從 Excel 匯入獎項設定<input type="file" id="prizeFile" accept=".xlsx,.xls,.csv" hidden></label>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th style="width:80px">順序</th><th>獎項名稱</th><th style="width:90px">名額</th><th style="width:100px">每次抽出</th><th style="width:120px">中獎金額</th><th style="width:70px" title="勾選：依稅率扣中獎稅並發補獎金額">計稅補獎</th><th style="width:190px" title="補獎以台籍比例顯示；外籍依外籍比例計算">每人 稅／實領／補獎(台籍)</th><th style="width:70px">已抽</th><th style="width:70px">剩餘</th><th>獎品內容</th><th style="width:80px"></th></tr></thead>
+        <tbody id="prizeBody"></tbody>
+      </table></div>
+    </div>
+    <div class="panel" style="--hc:var(--teal)">
+      <h2>抽獎動畫</h2>
+      <p class="muted">抽獎 3 秒播放全螢幕背景動畫（名字照常跑動，揭曉前淡出）＋背景音樂。點選一款即設定完成，預設 💻 科技；「▶ 預覽 3 秒」可在本頁先看動畫＋音樂效果。</p>
+      <div class="row" style="margin-bottom:10px">
+        <label class="muted"><input type="checkbox" id="fxOn"> 啟用抽獎動畫</label>
+        <button class="btn sm" id="btnFxPreview">▶ 預覽 3 秒（動畫＋音樂）</button>
+        <span class="muted" id="fxCur"></span>
+      </div>
+      <div class="fxchips" id="fxChips"></div>
+      <div class="row" style="margin:12px 0 4px">
+        <label class="muted">🎵 抽獎背景音樂 <select class="field" id="bgmSel"></select></label>
+        <button class="btn sm bgmbtn" id="btnBgmTest">▶ 試聽</button>
+        <span class="muted" id="bgmDesc"></span>
+      </div>
+      <div hidden><label><input type="file" id="gifInput" accept="image/gif,image/webp,image/png" multiple hidden></label></div>
+      <div class="fxgrid" id="fxGrid" style="display:none"></div>
+    </div>
+    <div class="panel" style="--hc:var(--lilac)">
+      <h2>系統設定</h2>
+      <div class="row">
+        <label class="muted">活動標題 <input class="field" id="setTitle" style="width:300px"></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="muted"><input type="checkbox" id="setReturn"> 作廢的得獎者放回抽獎池（預設不放回，例如未到場者不再抽中）</label>
+      </div>
+      <p class="muted">🔒 抽獎資格：「已報到」且年資滿 <input class="field" id="setMinYears" type="number" min="0" step="0.5" style="width:80px"> 年（名單有年資欄位時生效）。年資不足者仍可報到，狀態顯示「尾牙結束領哈哈獎」。　哈哈獎金額 <input class="field" id="setHahaAmt" type="number" min="0" placeholder="元" style="width:110px"></p>
+      <p class="muted">💰 獎金規則：中獎稅 <input class="field" id="setTaxRate" type="number" min="0" max="100" step="0.1" style="width:70px"> %
+        補獎金額：台籍 <input class="field" id="setExtraRate" type="number" min="0" max="100" step="0.1" style="width:70px"> %　外籍 <input class="field" id="setExtraRateF" type="number" min="0" max="100" step="0.1" style="width:70px"> %（皆以中獎金額計算；實領 = 中獎金額 − 中獎稅；籍別在「名單匯入」標記）
+        <label><input type="checkbox" id="setHahaTax"> 哈哈獎也計稅補獎</label></p>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="btnBackup">下載完整備份（JSON）</button>
+        <label class="btn">還原備份<input type="file" id="restoreInput" accept=".json" hidden></label>
+      </div>
+    </div>
+    <div class="panel" style="--hc:var(--rose)">
+      <h2>清除／重置</h2>
+      <p class="muted">清除前系統會自動下載一份備份（JSON），操作歷程一律保留。</p>
+      <div class="row">
+        <button class="btn danger" id="btnClearDraw">清除抽獎狀態</button>
+        <span class="muted">清空所有得獎紀錄，獎項名額恢復未抽；保留名單、報到、獎項設定。適合彩排後正式開始前使用。</span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn danger" id="btnClearCk">清除報到狀態</button>
+        <span class="muted">所有人改回未報到；保留名單與獎項。需先清除抽獎狀態。</span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn danger" id="btnReset">清除全部資料</button>
+        <span class="muted">名單、報到、獎項、得獎紀錄全部恢復預設（上傳的 GIF 保留）。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 得獎歷程 -->
+  <section class="view" id="view-history">
+    <div class="panel" style="--hc:var(--blue)">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">得獎名單 <span class="muted" id="winCount"></span></h2>
+        <div class="row">
+          <select class="field" id="histFilter"><option value="">全部獎項</option></select>
+          <button class="btn primary" id="btnExport">匯出 Excel（得獎名單＋報到＋操作歷程）</button>
+          <button class="btn danger" id="btnClearDraw2">清除抽獎狀態</button>
+        </div>
+      </div>
+      <div class="tablewrap" style="margin-top:12px"><table>
+        <thead><tr><th>#</th><th>抽出時間</th><th>獎項</th><th>單位</th><th>姓名</th><th>員工編號</th><th>報到時間</th><th>狀態</th><th></th></tr></thead>
+        <tbody id="winBody"></tbody>
+      </table></div>
+    </div>
+    <div class="panel" style="--hc:var(--pink)">
+      <h2>操作歷程</h2>
+      <p class="muted">記錄所有匯入、報到、獎項異動、抽獎、作廢動作，只會新增、不能修改。</p>
+      <div class="row" style="margin-bottom:8px">
+        <select class="field" id="logFilter"><option value="">全部動作</option></select>
+      </div>
+      <div class="tablewrap" style="max-height:40vh"><table>
+        <thead><tr><th style="width:180px">時間</th><th style="width:110px">動作</th><th>內容</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table></div>
+    </div>
+  </section>
+</main>
+
+<div id="fxLayer"><div class="fxbox"><div class="fxstage" id="fxStage"></div><div class="fxcap"><b id="fxTitle"></b><small id="fxSub"></small></div></div></div>
+<canvas id="fxBg" class="fxcv"></canvas>
+<canvas id="fxFront" class="fxcv"></canvas>
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const STORE_KEY = 'cf-weiya-lottery-v1';
+const DRAW_MS = 3000;   // 名單滾動時間
+const FX_MS = 2500;     // 動畫彈窗時間
+// 預設獎項：[名稱, 中獎人數, 每次抽出, 中獎金額, 計稅補獎]（依「尾牙時程表_老闆確認版v2.xlsx」獎項分頁）
+const PRIZE_TABLE = [
+  ['一馬當先獎', 1, 1, 20000], ['二馬奔騰獎', 5, 5, 16000], ['三馬齊發獎', 20, 10, 12000],
+  ['四馬並進獎', 20, 10, 9000], ['五馬同歡獎', 70, 10, 6000], ['六馬共賞獎', 90, 10, 3000],
+  ['加碼驚喜獎', 1, 1, 20000], ['加碼好運獎', 5, 5, 15000], ['加碼暖心獎', 10, 10, 10000], ['加碼有你獎', 15, 15, 6000],
+  ['廠商捐贈', 6, 1, '', false], ['臨時加碼', 8, 1, '', false]
+];
+const PRIZE_PRESET_VER = 1;
+// monday 手機自助報到預設值（API Token 需由使用者於「報到」頁自行貼上）
+const MONDAY_PRESET = {ver: 1, values: {
+  formUrl: 'https://wkf.ms/4scVLmi',                                   // ① 入口海報 QR
+  mondayFormUrl: 'https://wkf.ms/4scVLmi',                             // ④ 個人報到證 QR（?empid= 自動帶入編號）
+  mondayBoard: 'https://chingfeng-bunch.monday.com/boards/5032019470', // ② 同步來源看板
+  formAuto: true                                                       // 每 30 秒自動同步
+}};
+const PALETTE = ['#d4a5a5','#a3b9a2','#9bb0c4','#d9bc8c','#b3abc9','#cfa58e','#93bdb6','#d3a9c2'];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const fmtTime = d => {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+const now = () => fmtTime(new Date());
+const PLACEHOLDER = '<div class="placeholder">按下「開始抽獎」或空白鍵<span>PRESS SPACE TO DRAW</span></div>';
+const prizeColor = p => PALETTE[Math.max(0, S.prizes.indexOf(p)) % PALETTE.length];
+
+// ---------- 狀態 ----------
+let S = migrate(load() || freshState());
+let selPrizeId = S.prizes[0]?.id || null;
+let drawing = false;
+let pendingImport = null;
+let lastDrawIds = [];
+
+function freshState(){
+  return {
+    title: '慶豐富 尾牙抽獎',
+    returnVoided: false,
+    sound: true,
+    people: [],    // {id, unit, name, empId, years: 年資(年)|null, checkin: null | {time, method}}
+    hasYears: false,   // 名單是否含年資欄位
+    minYears: 1,       // 抽獎年資門檻
+    prizes: PRIZE_TABLE.map(([name, qty, per, amount, taxable]) => ({id: uid(), name, qty, per, amount, taxable: taxable !== false, note: ''})),
+    prizePresetVer: PRIZE_PRESET_VER,
+    hahaAmount: '',    // 哈哈獎金額
+    hahaTaxable: false,// 哈哈獎是否計稅補獎
+    taxRate: 20,       // 中獎稅 %
+    extraRate: 10,     // 補獎金額 %（台籍）
+    extraRateForeign: 0, // 補獎金額 %（外籍）
+    winners: [],   // {id, personId, prizeId, time, status:'有效'|'作廢', voidTime, voidReason, returned}
+    logs: [],
+    fx: {on: true, off: [], mode: 'bg', style: 'tech'},   // style：動畫款式 key／random／random-new
+    bgm: 'star',      // 抽獎背景音樂
+    // 雲端表單自助報到
+    formUrl: '', formCsvUrl: '', formAuto: false, formLastSync: '',
+    mobileUrl: '', mobileSyncUrl: '', formPrefill: '', qrMode: 'id',
+    mondayBoard: '', mondayToken: '', mondayFormUrl: '',
+    ckWindow: {start: '', end: ''},
+    formSeen: {},   // 已處理過的表單回覆
+    formAcct: {},   // 帳號 → 曾報到的員工編號
+    suspects: []    // {id, time, empId, name, acct, reason, status:'待審'|'已核准'|'已駁回', personId, source}
+  };
+}
+function migrate(s){
+  s.prizes.forEach(p => { if (!(p.per >= 1)) p.per = 1; });
+  s.people.forEach(p => { if (p.checkin === undefined) p.checkin = null; });
+  if (!s.fx) s.fx = {on: true, off: []};
+  s.fx.mode = 'bg';
+  if (!s.fx.style) s.fx.style = 'tech';
+  if (s.bgm === undefined) s.bgm = 'star';
+  if (!s.logs) s.logs = [];
+  if (s.sound === undefined) s.sound = true;
+  const d = freshState();
+  s.prizes.forEach(p => { if (p.amount === undefined) p.amount = ''; if (p.taxable === undefined) p.taxable = true; });
+  // 舊資料套用一次獎金規則：只補空白金額；名額與每次抽出仍為初始值 1 時才更新
+  if ((s.prizePresetVer || 0) < PRIZE_PRESET_VER){
+    for (const [name, qty, per, amount, taxable] of PRIZE_TABLE){
+      const p = s.prizes.find(x => x.name === name); if (!p) continue;
+      if (p.amount === '' && amount !== '') p.amount = amount;
+      if (p.qty === 1 && p.per === 1){ p.qty = Math.max(qty, s.winners.filter(w => w.prizeId === p.id && w.status === '有效').length); p.per = per; }
+      p.taxable = taxable !== false;
+    }
+    s.prizePresetVer = PRIZE_PRESET_VER;
+  }
+  for (const k of ['hahaTaxable','taxRate','extraRate','extraRateForeign','hahaAmount','hasYears','minYears','mondayBoard','mondayToken','mondayFormUrl','mobileUrl','mobileSyncUrl','formPrefill','qrMode','formUrl','formCsvUrl','formAuto','formLastSync','ckWindow','formSeen','formAcct','suspects']) if (s[k] === undefined) s[k] = d[k];
+  // 籍別：舊名單沒有籍別時，依姓名判斷一次（之後可在名單中修改）
+  s.people.forEach(p => { if (typeof p.foreign !== 'boolean') p.foreign = guessForeign(p.name); });
+  // 預設套用一次 monday 自助報到設定（只填空白欄位，之後可自行修改）
+  if ((s.presetVer || 0) < MONDAY_PRESET.ver){
+    for (const [k, v] of Object.entries(MONDAY_PRESET.values)) if (!s[k]) s[k] = v;
+    if (s.qrMode === 'id') s.qrMode = 'monday';
+    s.presetVer = MONDAY_PRESET.ver;
+  }
+  return s;
+}
+function load(){
+  try { const s = localStorage.getItem(STORE_KEY); return s ? JSON.parse(s) : null; } catch(e){ return null; }
+}
+function save(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+  catch(e){ toast('⚠ 瀏覽器無法儲存資料，請記得匯出備份'); }
+}
+function log(action, detail){ S.logs.push({time: now(), action, detail}); }
+
+const personById = id => S.people.find(p => p.id === id);
+const prizeById = id => S.prizes.find(p => p.id === id);
+const validWinners = () => S.winners.filter(w => w.status === '有效');
+const drawnCount = prizeId => validWinners().filter(w => w.prizeId === prizeId).length;
+const remaining = prize => Math.max(0, prize.qty - drawnCount(prize.id));
+const isCheckedIn = p => !!(p && p.checkin && p.checkin.time);
+// 年資資格：名單沒有年資欄位時不限制；有欄位時空白或無法判讀視為不符
+const yearsOk = p => !S.hasYears || (p && typeof p.years === 'number' && p.years >= S.minYears);
+const isHaha = p => isCheckedIn(p) && !yearsOk(p);
+const hahaCount = () => S.people.filter(isHaha).length;
+const HAHA = '尾牙結束領哈哈獎';
+const fmtYears = y => typeof y === 'number' ? (Math.round(y * 10) / 10) + ' 年' : '—';
+// 年資解析：數字（年）、「2年3個月」「8個月」、到職日（2025/03/01、2025-03-01、3/1/25）
+function parseYears(v){
+  const s = String(v ?? '').trim(); if (!s) return null;
+  let m = s.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/), d = null;
+  if (m) d = new Date(+m[1], m[2] - 1, +m[3]);
+  else if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/))) d = new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], m[1] - 1, +m[2]);
+  if (d && !isNaN(d)) return Math.max(0, (Date.now() - d) / (365.25 * 86400000));
+  const y = s.match(/([\d.]+)\s*年/), mo = s.match(/([\d.]+)\s*個?月/);
+  if (y || mo) return (y ? +y[1] : 0) + (mo ? +mo[1] / 12 : 0);
+  if (!/^[\d.]+$/.test(s)) return null;
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+function qualText(p){ return !isCheckedIn(p) ? (yearsOk(p) ? '未報到' : '未報到（年資未滿）') : isHaha(p) ? HAHA : '可抽獎'; }
+// ---------- 尾牙後行政作業：獎項名稱、中獎／實領／補獎金額 ----------
+const toNum = v => { const t = String(v ?? '').replace(/[,，\s元$]|NT/gi, ''); if (t === '') return ''; const n = Number(t); return isNaN(n) ? NaN : n; };
+const fmtMoney = v => v === '' || v == null || isNaN(v) ? '' : Number(v).toLocaleString('zh-TW');
+function winPrizeMap(){ const m = {}; S.winners.forEach(w => { if (w.status === '有效') m[w.personId] = prizeById(w.prizeId); }); return m; }
+// 獎金規則：中獎稅 = 中獎金額 × 稅率；實領 = 中獎金額 − 中獎稅；補獎 = 中獎金額 × 補獎比例（不計稅的獎項兩者皆為 0／空白）
+function prizeCalc(amount, taxable, foreign){
+  if (amount === '' || amount == null || Number.isNaN(amount)) return {tax: '', paid: '', extra: ''};
+  const a = Number(amount), rate = foreign ? S.extraRateForeign : S.extraRate;
+  const tax = taxable ? Math.round(a * (Number(S.taxRate) || 0) / 100) : 0;
+  return {tax, paid: a - tax, extra: taxable ? Math.round(a * (Number(rate) || 0) / 100) : ''};
+}
+// 籍別：姓名沒有中文字（例如越南、印尼、泰國籍英文拼音或泰文姓名）預設判為外籍
+function guessForeign(name){ const n = String(name || '').trim(); return !!n && !/[\u3400-\u9fff\uf900-\ufaff]/.test(n); }
+// 解析 Excel 籍別欄：本國／台籍／中華民國 → 台籍；外籍／國名 → 外籍；是否外籍欄的 是/否
+function parseForeign(v){
+  const t = String(v ?? '').trim().toLowerCase(); if (!t) return null;
+  if (/^(否|n|no|0|false|x|-|—)$/.test(t)) return false;
+  if (/^(是|y|yes|1|true|v|✔|ˇ)$/.test(t)) return true;
+  if (/本國|本籍|台|臺|中華民國|taiwan|^roc$|^tw$|國人|本地|本勞/.test(t)) return false;
+  return true;
+}
+const natText = p => p.foreign ? '外籍' : '台籍';
+// 有獎項者回傳 {name, amount, tax, paid, extra, taxable, custom}；可逐人覆寫中獎／實領／補獎金額，中獎稅 = 中獎金額 − 實領
+function admOf(p, wm){
+  const pr = (wm || winPrizeMap())[p.id];
+  const award = pr ? {name: pr.name || '(已刪除獎項)', amount: toNum(pr.amount), taxable: pr.taxable !== false}
+    : isHaha(p) ? {name: '哈哈獎', amount: toNum(S.hahaAmount), taxable: !!S.hahaTaxable} : null;
+  if (!award) return null;
+  const o = p.adm || {}, has = k => o[k] !== undefined && o[k] !== '';
+  const amount = has('amount') ? o.amount : (Number.isNaN(award.amount) ? '' : award.amount);
+  const calc = prizeCalc(amount, award.taxable, !!p.foreign);
+  const paid = has('paid') ? o.paid : calc.paid;
+  const extra = has('extra') ? o.extra : calc.extra;
+  const tax = amount === '' || paid === '' ? '' : Number(amount) - Number(paid);
+  return {name: award.name, amount, tax, paid, extra, taxable: award.taxable, custom: {amount: has('amount'), paid: has('paid'), extra: has('extra')}};
+}
+function admRows(){
+  const wm = winPrizeMap(), order = Object.fromEntries(S.prizes.map((p, i) => [p.id, i]));
+  const list = S.people.map(p => ({p, a: admOf(p, wm), o: wm[p.id] ? (order[wm[p.id].id] ?? 998) : 999})).filter(x => x.a)
+    .sort((x, y) => x.o - y.o || String(x.p.table).localeCompare(String(y.p.table), 'zh-Hant', {numeric: true}) || x.p.empId.localeCompare(y.p.empId));
+  const num = v => v === '' ? '' : Number(v);
+  const rows = [['獎項名稱','單位','姓名','員工編號','籍別','桌次','報到狀態','中獎金額','中獎稅','實領金額','補獎金額']].concat(
+    list.map(({p, a}) => [a.name, p.unit, p.name, p.empId, natText(p), p.table || '', isCheckedIn(p) ? '已報到' : '未報到', num(a.amount), num(a.tax), num(a.paid), num(a.extra)]));
+  const body = rows.slice(1), sum = (i, nat) => body.filter(r => !nat || r[4] === nat).reduce((t, r) => t + (Number(r[i]) || 0), 0);
+  for (const nat of ['台籍', '外籍']){
+    const n = body.filter(r => r[4] === nat).length;
+    rows.push([`${nat}小計`, '', '', `${n} 人`, nat, '', '', sum(7, nat), sum(8, nat), sum(9, nat), sum(10, nat)]);
+  }
+  rows.push(['合計', '', '', `${list.length} 人`, '', '', '', sum(7), sum(8), sum(9), sum(10)]);
+  return rows;
+}
+function admSheet(){
+  const ws = XLSX.utils.aoa_to_sheet(admRows());
+  ws['!cols'] = [{wch:14},{wch:14},{wch:10},{wch:12},{wch:6},{wch:8},{wch:8},{wch:12},{wch:10},{wch:12},{wch:12}];
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  for (let r = 1; r <= range.e.r; r++) for (const c of [7, 8, 9, 10]){ const cell = ws[XLSX.utils.encode_cell({r, c})]; if (cell && cell.t === 'n') cell.z = '#,##0'; }
+  return ws;
+}
+// 補獎統計（給財務）：依籍別列出人數、中獎、稅、實領、補獎合計與比例
+function natSumSheet(){
+  const wm = winPrizeMap(), list = S.people.map(p => ({p, a: admOf(p, wm)})).filter(x => x.a);
+  const rows = [['籍別','補獎比例','人數','中獎金額','中獎稅','實領金額','補獎金額']];
+  const t = (arr, k) => arr.reduce((s, x) => s + (Number(x.a[k]) || 0), 0);
+  for (const [nat, f] of [['台籍', false], ['外籍', true]]){
+    const arr = list.filter(x => !!x.p.foreign === f);
+    rows.push([nat, `${f ? S.extraRateForeign : S.extraRate}%`, arr.length, t(arr, 'amount'), t(arr, 'tax'), t(arr, 'paid'), t(arr, 'extra')]);
+  }
+  rows.push(['合計', '', list.length, t(list, 'amount'), t(list, 'tax'), t(list, 'paid'), t(list, 'extra')]);
+  rows.push([], ['說明：補獎金額 = 中獎金額 × 補獎比例（不計稅的獎項不發補獎）；個人如有手動修改，以修改後金額計。']);
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:10},{wch:10},{wch:8},{wch:14},{wch:12},{wch:14},{wch:14}];
+  for (let r = 1; r <= 3; r++) for (const c of [3, 4, 5, 6]){ const cell = ws[XLSX.utils.encode_cell({r, c})]; if (cell && cell.t === 'n') cell.z = '#,##0'; }
+  return ws;
+}
+function ckSheetRows(list){
+  return [['單位','姓名','員工編號','桌次','年資(年)','報到狀態','報到時間','報到方式','抽獎資格','籍別']].concat(
+    list.map(p => [p.unit, p.name, p.empId, p.table || '', typeof p.years === 'number' ? Math.round(p.years * 10) / 10 : '',
+      isCheckedIn(p) ? '已報到' : '未報到', p.checkin?.time || '', p.checkin?.method || '', qualText(p), natText(p)]));
+}
+const checkedCount = () => S.people.filter(isCheckedIn).length;
+
+function excludedIds(){
+  const set = new Set();
+  for (const w of S.winners) if (w.status === '有效' || !w.returned) set.add(w.personId);
+  return set;
+}
+// 抽獎池：必須「已報到」且尚未中獎（防呆第一道）
+function pool(){
+  const ex = excludedIds();
+  return S.people.filter(p => isCheckedIn(p) && yearsOk(p) && !ex.has(p.id));
+}
+
+function randInt(n){
+  const a = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n;
+  do { crypto.getRandomValues(a); } while (a[0] >= lim);
+  return a[0] % n;
+}
+function pickN(arr, n){
+  const a = arr.slice();
+  for (let i = 0; i < n; i++){ const j = i + randInt(a.length - i); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, n);
+}
+
+// ---------- 畫面切換 ----------
+let curView = 'stage';
+document.querySelectorAll('nav button[data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
+function showView(v){
+  if (drawing) return;
+  curView = v;
+  document.querySelectorAll('nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+  if (v !== 'checkin') stopCam();
+  renderAll();
+  if (v === 'checkin') setTimeout(() => $('#scanInput').focus(), 50);
+}
+function renderAll(){
+  $('#hTitle').textContent = S.title;
+  document.title = S.title;
+  renderStage(); renderCheckin(); renderForm(); renderPeople(); renderQrPanel(); renderPrizes(); renderFxGrid(); renderHistory(); bgmSync(); fxSync();
+}
+
+// ---------- 報到 ----------
+let audioCtx = null;
+function beep(kind){
+  if (!S.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const seq = {ok: [[880, .08], [1320, .12]], warn: [[600, .12], [600, .12]], err: [[220, .35]]}[kind];
+    let t = audioCtx.currentTime;
+    seq.forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = kind === 'err' ? 'sawtooth' : 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+      o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + d); t += d + .04;
+    });
+  } catch(e){}
+}
+function showResult(kind, msg, p, extra){
+  const r = $('#scanResult');
+  r.className = 'result ' + kind;
+  r.innerHTML = `<div class="r-msg">${esc(msg)}</div>` +
+    (p ? `<div class="r-name">${esc(p.name)}</div><div class="r-sub">${esc(p.unit)}　${esc(p.empId)}</div>` : '') +
+    (extra ? `<div class="r-sub" style="margin-top:6px">${esc(extra)}</div>` : '');
+  void r.offsetWidth; r.classList.add('flash');
+}
+// 掃描器可能帶入前後空白、全形字或前綴（例如 EMP:123456）
+function normalizeCode(raw){
+  let s = String(raw || '').replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
+  if (/^https?:\/\//i.test(s)) return s;   // 網址交給 codeFromScan 解析
+  const m = s.match(/^[A-Za-z]+[:：](.+)$/); if (m) s = m[1].trim();
+  return s;
+}
+function findByCode(code){
+  const u = code.toUpperCase();
+  return S.people.find(p => p.empId && p.empId.toUpperCase() === u);
+}
+// 個人 QR 若是網址（手機報到頁 ?id=、表單預填 entry.xxx=），取出其中的員工編號
+function codeFromScan(raw){
+  const s = normalizeCode(raw);
+  if (!/^https?:\/\//i.test(s)) return s;
+  try {
+    const vals = [...new URL(s).searchParams.values()].map(normalizeCode);
+    return vals.find(v => findByCode(v)) || vals.find(v => /^\w{3,20}$/.test(v)) || s;
+  } catch(e){ return s; }
+}
+function doCheckin(raw, method){
+  const code = codeFromScan(raw);
+  $('#cands').innerHTML = '';
+  if (!code) return;
+  if (!S.people.length){ showResult('err', '尚未匯入員工名單'); beep('err'); return; }
+  const p = findByCode(code);
+  if (!p){
+    const cands = searchPeople(code);
+    showResult('err', `查無員工編號「${code}」`, null, cands.length ? '下方為姓名／單位相符的人員，可點選手動報到' : '請確認編號，或改輸入姓名搜尋');
+    beep('err'); renderCands(cands);
+    return;
+  }
+  if (isCheckedIn(p)){
+    showResult('warn', '已報到過，請勿重複報到', p, `報到時間 ${p.checkin.time}（${p.checkin.method}）`);
+    beep('warn'); return;
+  }
+  checkinPerson(p, method);
+}
+function checkinPerson(p, method){
+  if (isCheckedIn(p)) return;
+  p.checkin = {time: now(), method};
+  log('報到', `${p.unit} ${p.name}(${p.empId})，方式：${method}`);
+  save();
+  const seat = p.table ? `請入座：桌次 ${p.table}　` : '';
+  if (isHaha(p)) showResult('haha', '✔ 報到成功｜' + HAHA, p, `${seat}年資 ${fmtYears(p.years)}，未滿 ${S.minYears} 年不參加抽獎　${p.checkin.time}`);
+  else showResult('ok', '✔ 報到成功，已取得抽獎資格', p, seat + p.checkin.time);
+  beep('ok');
+  $('#cands').innerHTML = '';
+  renderCheckin(); renderStage();
+}
+function searchPeople(q){
+  q = q.trim().toLowerCase(); if (!q) return [];
+  return S.people.filter(p => [p.unit, p.name, p.empId].some(v => (v || '').toLowerCase().includes(q))).slice(0, 15);
+}
+function renderCands(list){
+  $('#cands').innerHTML = list.map(p => `<div class="cand"><span class="nm">${esc(p.unit)}　<b>${esc(p.name)}</b>　<span class="muted">${esc(p.empId)}</span></span>
+    ${isCheckedIn(p) ? `<span class="tag ok">已報到 ${esc(p.checkin.time.slice(11))}</span>` : `<button class="btn sm primary" data-ck="${p.id}">手動報到</button>`}</div>`).join('');
+  $('#cands').querySelectorAll('[data-ck]').forEach(b => b.onclick = () => {
+    const p = personById(b.dataset.ck);
+    if (confirm(`確認 ${p.unit} ${p.name}（${p.empId}）本人到場，手動報到？`)) checkinPerson(p, '手動');
+    $('#scanInput').focus();
+  });
+}
+function submitScan(){
+  const inp = $('#scanInput'), v = inp.value;
+  inp.value = '';
+  // 含中文視為姓名／單位搜尋
+  if (/[一-鿿]/.test(v)){
+    const c = searchPeople(v);
+    showResult(c.length ? '' : 'err', c.length ? `找到 ${c.length} 筆，請點選手動報到` : `查無「${v.trim()}」`);
+    renderCands(c);
+  } else doCheckin(v, '掃描/輸入');
+  inp.focus();
+}
+$('#btnScan').onclick = submitScan;
+$('#scanInput').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); submitScan(); } });
+$('#setSound').onchange = e => { S.sound = e.target.checked; save(); };
+// 報到頁：游標不在輸入框時，掃描器輸入自動導回掃描框
+document.addEventListener('keydown', e => {
+  if (curView !== 'checkin') return;
+  const tag = document.activeElement.tagName;
+  if (['INPUT','TEXTAREA','SELECT'].includes(tag)) return;
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) $('#scanInput').focus();
+});
+
+function cancelCheckin(pid){
+  const p = personById(pid);
+  if (!p || !isCheckedIn(p)) return;
+  if (S.winners.some(w => w.personId === p.id && w.status === '有效'))
+    return alert(`${p.name} 已有有效得獎紀錄，不能取消報到。\n如需取消，請先到「得獎歷程」作廢該筆得獎。`);
+  const reason = prompt(`確定取消 ${p.unit} ${p.name}（${p.empId}）的報到？\n取消後將失去抽獎資格。\n\n請輸入原因：`, '誤刷');
+  if (reason === null) return;
+  log('取消報到', `${p.unit} ${p.name}(${p.empId})，原報到 ${p.checkin.time}，原因：${reason || '未填'}`);
+  p.checkin = null;
+  save(); renderAll();
+}
+
+function renderCheckin(){
+  const total = S.people.length, ck = checkedCount();
+  $('#ckNum').textContent = ck; $('#ckTotal').textContent = total;
+  $('#ckRate').textContent = total ? `${(ck / total * 100).toFixed(1)}%` : '';
+  $('#ckBar').style.width = total ? (ck / total * 100) + '%' : '0';
+  $('#ckSub').innerHTML = S.hasYears ? `具抽獎資格 <b>${ck - hahaCount()}</b> 人　｜　<span class="tag haha">哈哈獎 ${hahaCount()} 人</span>（年資未滿 ${S.minYears} 年）` : '';
+  const units = {};
+  S.people.forEach(p => { const u = p.unit || '（未填）'; units[u] = units[u] || {t: 0, c: 0}; units[u].t++; if (isCheckedIn(p)) units[u].c++; });
+  $('#unitBody').innerHTML = Object.entries(units).sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant')).map(([u, v]) =>
+    `<tr><td>${esc(u)}</td><td class="num">${v.c}</td><td class="num">${v.t}</td><td><span class="minibar"><i style="width:${v.c / v.t * 100}%"></i></span><span class="num">${Math.round(v.c / v.t * 100)}%</span></td></tr>`).join('')
+    || '<tr><td colspan="4" class="muted">尚未匯入名單</td></tr>';
+  const recent = S.people.filter(isCheckedIn).sort((a, b) => b.checkin.time.localeCompare(a.checkin.time)).slice(0, 30);
+  $('#recentBody').innerHTML = recent.map(p => `<tr><td class="num">${esc(p.checkin.time.slice(11))}</td><td>${esc(p.unit)}</td><td>${esc(p.name)}</td><td class="num">${esc(p.empId)}</td><td><span class="tag gray">${esc(p.checkin.method)}</span>${isHaha(p) ? '<span class="tag haha">哈哈獎</span>' : ''}</td>
+    <td><button class="btn sm danger" data-unck="${p.id}">取消</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">尚無報到紀錄</td></tr>';
+  $('#recentBody').querySelectorAll('[data-unck]').forEach(b => b.onclick = () => cancelCheckin(b.dataset.unck));
+  $('#setSound').checked = !!S.sound;
+}
+
+// 鏡頭掃描 QR（筆電／平板前鏡頭或後鏡頭）
+let camStream = null, camTimer = null, lastCode = '', lastCodeAt = 0;
+$('#btnCam').onclick = () => camStream ? stopCam() : startCam();
+async function startCam(){
+  if (!window.jsQR) return alert('QR 辨識元件未載入，請確認 lib/jsQR.js 存在');
+  if (!navigator.mediaDevices?.getUserMedia) return alert('此瀏覽器不支援鏡頭，請使用 Chrome 或 Edge');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1280}}});
+  } catch(e){ camStream = null; return alert('無法開啟鏡頭：' + e.message + '\n請確認已允許瀏覽器使用相機。'); }
+  const v = $('#camVideo'); v.srcObject = camStream; await v.play();
+  $('#camWrap').style.display = 'block'; $('#btnCam').textContent = '⏹ 關閉鏡頭';
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d', {willReadFrequently: true});
+  camTimer = setInterval(() => {
+    if (!v.videoWidth) return;
+    cv.width = v.videoWidth; cv.height = v.videoHeight;
+    ctx.drawImage(v, 0, 0);
+    const code = jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts: 'dontInvert'});
+    if (code && code.data){
+      const t = Date.now();
+      if (code.data === lastCode && t - lastCodeAt < 3000) return;   // 同一張 QR 3 秒內不重複處理
+      lastCode = code.data; lastCodeAt = t;
+      doCheckin(code.data, '鏡頭掃描');
+    }
+  }, 200);
+}
+function stopCam(){
+  clearInterval(camTimer); camTimer = null;
+  camStream?.getTracks().forEach(t => t.stop()); camStream = null;
+  $('#camWrap').style.display = 'none'; $('#btnCam').textContent = '📷 開啟鏡頭掃描 QR';
+}
+
+// ---------- 員工報到 QR Code ----------
+function personalQrText(p){
+  const enc = encodeURIComponent;
+  if (S.qrMode === 'mobile' && S.mobileUrl) return S.mobileUrl + (S.mobileUrl.includes('?') ? '&' : '?') + 'id=' + enc(p.empId);
+  if (S.qrMode === 'monday' && S.mondayFormUrl) return S.mondayFormUrl + (S.mondayFormUrl.includes('?') ? '&' : '?') + 'empid=' + enc(p.empId);
+  if (S.qrMode === 'form' && S.formPrefill) return S.formPrefill.replace('EMPID', enc(p.empId)).replace('NAME', enc(p.name));
+  return p.empId;
+}
+const qrIsLink = () => (S.qrMode === 'mobile' && S.mobileUrl) || (S.qrMode === 'monday' && S.mondayFormUrl) || (S.qrMode === 'form' && S.formPrefill);
+function makeQR(text){ const q = qrcode(0, 'M'); q.addData(String(text)); q.make(); return q; }
+// 以整數像素繪製 QR，確保掃描清晰；含 4 格靜區
+function drawQR(ctx, q, x, y, size){
+  const n = q.getModuleCount(), cell = Math.max(1, Math.floor(size / (n + 8))), w = cell * (n + 8);
+  const ox = x + Math.floor((size - w) / 2), oy = y + Math.floor((size - w) / 2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(ox, oy, w, w);
+  ctx.fillStyle = '#26262b';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+    if (q.isDark(r, c)) ctx.fillRect(ox + (c + 4) * cell, oy + (r + 4) * cell, cell, cell);
+}
+function qrPngBase64(text, px){
+  const cv = document.createElement('canvas'); cv.width = cv.height = px;
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, px, px);
+  drawQR(ctx, makeQR(text), 0, 0, px);
+  return cv.toDataURL('image/png');
+}
+function roundRect(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function fitFont(ctx, text, maxW, size, weight){
+  do { ctx.font = `${weight} ${size}px "Microsoft JhengHei","PingFang TC",sans-serif`; size -= 2; } while (ctx.measureText(text).width > maxW && size > 12);
+}
+// 個人報到證（640×900，莫蘭迪配色）
+function drawBadge(p, idx){
+  const W = 640, H = 900, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), col = PALETTE[idx % PALETTE.length];
+  ctx.fillStyle = '#f6f1ea'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = col; ctx.fillRect(0, 0, W, 150);
+  PALETTE.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(i * W / PALETTE.length, 150, W / PALETTE.length + 1, 8); });
+  ctx.textAlign = 'center'; ctx.fillStyle = '#2f2e33';
+  fitFont(ctx, S.title, W - 60, 40, 'bold'); ctx.fillText(S.title, W / 2, 70);
+  ctx.font = '24px "Microsoft JhengHei",sans-serif'; ctx.fillStyle = '#4a4850'; ctx.fillText('入 場 報 到 證', W / 2, 118);
+  ctx.fillStyle = '#fff'; roundRect(ctx, 110, 196, 420, 420, 24); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 4; roundRect(ctx, 110, 196, 420, 420, 24); ctx.stroke();
+  drawQR(ctx, makeQR(personalQrText(p)), 120, 206, 400);
+  ctx.fillStyle = '#2f2e33'; fitFont(ctx, p.name, W - 80, 64, 'bold'); ctx.fillText(p.name, W / 2, 705);
+  ctx.fillStyle = '#6b6870'; fitFont(ctx, p.unit, W - 80, 28, 'normal'); ctx.fillText(p.unit, W / 2, 750);
+  ctx.font = '26px Consolas,monospace'; ctx.fillStyle = '#4a4850'; ctx.fillText(p.empId, W / 2, 790);
+  ctx.fillStyle = col; ctx.fillRect(0, H - 70, W, 70);
+  ctx.font = '22px "Microsoft JhengHei",sans-serif'; ctx.fillStyle = '#2f2e33';
+  ctx.fillText(qrIsLink() ? '手機相機掃描即可自助報到，或出示給報到台' : '入場時請出示此 QR Code 完成報到', W / 2, H - 27);
+  return new Promise(res => cv.toBlob(res, 'image/png'));
+}
+function qrTargets(){
+  const u = $('#qrUnit').value;
+  return S.people.filter(p => !u || p.unit === u)
+    .sort((a, b) => a.unit.localeCompare(b.unit, 'zh-Hant') || a.empId.localeCompare(b.empId));
+}
+function renderQrPanel(){
+  const sel = $('#qrUnit'), cur = sel.value;
+  const units = [...new Set(S.people.map(p => p.unit))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  sel.innerHTML = '<option value="">全部單位</option>' + units.map(u => `<option>${esc(u)}</option>`).join('');
+  sel.value = units.includes(cur) ? cur : '';
+  $('#qrMode').value = S.qrMode || 'id';
+  const list = qrTargets(), noId = list.filter(p => !p.empId).length;
+  $('#qrCount').innerHTML = S.people.length ? `將產生 <b>${list.length - noId}</b> 人` + (noId ? `　<span class="tag warn">${noId} 人沒有員工編號，無法產生</span>` : '') : '請先匯入名單';
+}
+$('#qrUnit').onchange = renderQrPanel;
+$('#qrMode').onchange = e => { S.qrMode = e.target.value; save(); renderQrPanel(); };
+function qrReady(){
+  if (!S.people.length){ toast('請先匯入名單'); return null; }
+  if (S.qrMode === 'mobile' && !S.mobileUrl){ alert('請先到「報到」頁 ④ 填入「手機報到頁」網址'); return null; }
+  if (S.qrMode === 'monday' && !S.mondayFormUrl){ alert('請先到「報到」頁 ④ 填入「monday 表單」網址'); return null; }
+  if (S.qrMode === 'form' && !/EMPID/.test(S.formPrefill)){ alert('請先到「報到」頁 ④ 填入 Google 表單預填連結（員工編號欄填 EMPID）'); return null; }
+  if (!window.qrcode){ alert('QR 產生元件未載入，請確認 lib/qrcode.js 存在'); return null; }
+  const list = qrTargets().filter(p => p.empId);
+  if (!list.length){ toast('沒有可產生的人員（需有員工編號）'); return null; }
+  return list;
+}
+const safeName = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '_');
+const qrScope = () => $('#qrUnit').value || '全部';
+function setQrProg(i, n){
+  const b = $('#qrProg'); b.style.display = n ? '' : 'none'; b.firstElementChild.style.width = n ? (i / n * 100) + '%' : '0';
+}
+function saveBlob(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+let qrBusy = false;
+$('#btnQrCards').onclick = async () => {
+  const list = qrReady(); if (!list || qrBusy) return;
+  if (!window.JSZip) return alert('壓縮元件未載入，請確認 lib/jszip.min.js 存在');
+  qrBusy = true;
+  try {
+    const zip = new JSZip(), used = new Set();
+    for (let i = 0; i < list.length; i++){
+      const p = list[i];
+      let fn = safeName(`${p.empId}_${p.unit}_${p.name}`);
+      while (used.has(fn)) fn += '_';
+      used.add(fn);
+      zip.file(fn + '.png', await drawBadge(p, i));
+      if (i % 10 === 0){ setQrProg(i, list.length); toast(`產生報到證中… ${i}/${list.length}`); await new Promise(r => setTimeout(r)); }
+    }
+    toast('壓縮中…');
+    saveBlob(await zip.generateAsync({type: 'blob'}), `員工報到證_${qrScope()}_${list.length}人.zip`);
+    log('產生QR', `下載個人報到證 PNG：${qrScope()}，${list.length} 人`); save(); renderHistory();
+    toast(`完成，共 ${list.length} 張報到證`);
+  } catch(err){ alert('產生失敗：' + err.message); }
+  qrBusy = false; setQrProg(0, 0);
+};
+$('#btnQrExcel').onclick = async () => {
+  const list = qrReady(); if (!list || qrBusy) return;
+  if (!window.ExcelJS) return alert('Excel 圖片元件未載入，請確認 lib/exceljs.min.js 存在');
+  qrBusy = true;
+  try {
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('報到QR');
+    ws.columns = [
+      {header: '單位', key: 'unit', width: 16}, {header: '姓名', key: 'name', width: 12},
+      {header: '員工編號', key: 'empId', width: 14}, {header: 'QR Code', key: 'qr', width: 18},
+      {header: 'QR 內容', key: 'code', width: 14}, {header: '報到狀態', key: 'ck', width: 10}];
+    const hdr = ws.getRow(1);
+    hdr.font = {bold: true, color: {argb: 'FF2F2E33'}};
+    hdr.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FFA3B9A2'}};
+    hdr.alignment = {vertical: 'middle', horizontal: 'center'}; hdr.height = 24;
+    for (let i = 0; i < list.length; i++){
+      const p = list[i];
+      const row = ws.addRow({unit: p.unit, name: p.name, empId: p.empId, code: personalQrText(p), ck: isCheckedIn(p) ? '已報到' : '未報到'});
+      row.height = 96;
+      row.alignment = {vertical: 'middle', horizontal: 'center'};
+      ws.getCell(`C${row.number}`).numFmt = '@';
+      const img = wb.addImage({base64: qrPngBase64(personalQrText(p), 240), extension: 'png'});
+      ws.addImage(img, {tl: {col: 3.12, row: row.number - 1 + 0.06}, ext: {width: 120, height: 120}, editAs: 'oneCell'});
+      if (i % 25 === 0){ setQrProg(i, list.length); toast(`產生 Excel 中… ${i}/${list.length}`); await new Promise(r => setTimeout(r)); }
+    }
+    ws.views = [{state: 'frozen', ySplit: 1}];
+    const buf = await wb.xlsx.writeBuffer();
+    saveBlob(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `員工報到QR_${qrScope()}_${list.length}人.xlsx`);
+    log('產生QR', `下載 QR Excel：${qrScope()}，${list.length} 人`); save(); renderHistory();
+    toast(`完成，共 ${list.length} 人`);
+  } catch(err){ alert('產生失敗：' + err.message); }
+  qrBusy = false; setQrProg(0, 0);
+};
+
+// 列印 QR 名牌
+$('#btnGoQr').onclick = () => { showView('people'); document.querySelector('#qrUnit').closest('.panel').scrollIntoView({behavior: 'smooth'}); };
+$('#btnQrPrint2').onclick = () => printQr(qrReady());
+$('#btnQrPrint').onclick = () => { $('#qrUnit').value = ''; printQr(qrReady()); };
+function printQr(list){
+  if (!list) return;
+  const cards = list.map((p, i) => {
+    const q = makeQR(personalQrText(p));
+    return `<div class="c" style="border-top-color:${PALETTE[i % PALETTE.length]}">${q.createSvgTag({cellSize: 3, margin: 1, scalable: true})}
+      <div class="u">${esc(p.unit)}</div><div class="n">${esc(p.name)}</div><div class="e">${esc(p.empId)}</div></div>`;
+  }).join('');
+  const w = window.open('', '_blank');
+  if (!w) return alert('瀏覽器擋下了新視窗，請允許彈出視窗後再試');
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(S.title)} 報到 QR Code</title><style>
+    body{font-family:"Microsoft JhengHei",sans-serif;margin:0;padding:10mm;color:#333}
+    .tip{margin-bottom:8mm;font-size:13px;color:#666}
+    .g{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm}
+    .c{border:1px solid #ddd;border-top:4px solid;border-radius:3mm;padding:3mm;text-align:center;break-inside:avoid}
+    .c svg{width:32mm;height:32mm}
+    .u{font-size:11px;color:#777}.n{font-size:18px;font-weight:bold;letter-spacing:2px}.e{font-family:Consolas,monospace;font-size:12px;color:#555}
+    @media print{.tip{display:none}body{padding:6mm}}
+  </style></head><body><div class="tip">共 ${list.length} 人，依單位排序。按 Ctrl+P 列印，或另存為 PDF 後裁切發放／寄送。QR 內容為員工編號。</div><div class="g">${cards}</div></body></html>`);
+  w.document.close();
+}
+
+function exportCk(list, sheet, file){
+  const ws = XLSX.utils.aoa_to_sheet(ckSheetRows(list));
+  ws['!cols'] = [{wch:14},{wch:10},{wch:12},{wch:8},{wch:8},{wch:8},{wch:20},{wch:12},{wch:18}];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sheet);
+  XLSX.writeFile(wb, `${file}_${now().replace(/[-: ]/g, '')}.xlsx`);
+  log('匯出', `匯出${sheet} Excel（${list.length} 人）`); save();
+}
+$('#btnCkExport').onclick = () => exportCk(S.people, '報到名單', '尾牙報到名單');
+$('#btnHahaExport').onclick = () => {
+  if (!S.hasYears) return toast('名單沒有年資欄位，沒有哈哈獎名單');
+  const list = S.people.filter(isHaha);
+  if (!list.length) return toast('目前沒有已報到的哈哈獎人員');
+  exportCk(list, '哈哈獎名單', '尾牙哈哈獎名單');
+};
+
+// ---------- 雲端表單自助報到 ----------
+// 解析表單時間戳記：Date、Excel 序號、「2027/1/20 下午 6:01:23」、「1/20/2027 18:01:23」
+function parseFormTime(v){
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  if (typeof v === 'number' && v > 20000){
+    const ms = Math.round((v - 25569) * 86400000);
+    return new Date(ms + new Date(ms).getTimezoneOffset() * 60000);
+  }
+  const s = String(v ?? '').trim(); if (!s) return null;
+  const n = s.match(/\d+/g); if (!n || n.length < 5) return null;
+  let y, mo, d, h, mi, se;
+  if (n[0].length === 4) [y, mo, d, h, mi, se] = n.map(Number);
+  else { [mo, d, y, h, mi, se] = n.map(Number); if (y < 100) y += 2000; }
+  if (/下午|PM/i.test(s) && h < 12) h += 12;
+  if (/上午|AM/i.test(s) && h === 12) h = 0;
+  const dt = new Date(y, mo - 1, d, h, mi, se || 0);
+  return isNaN(dt) ? null : dt;
+}
+const normName = s => String(s || '').replace(/\s+/g, '');
+function formCols(h){
+  const f = re => h.findIndex(x => re.test(x));
+  let time = f(/時間戳記|timestamp/i); if (time < 0) time = f(/完成時間|提交時間/); if (time < 0) time = f(/開始時間/);
+  return {time, id: f(/員工編號|員編|工號/), name: f(/姓名/), acct: f(/電子郵件|email|帳號/i)};
+}
+// 逐筆比對表單回覆：正常者自動報到，異常者列入可疑名單；已處理的回覆不重複處理
+function processFormRows(rows, source){
+  const st = {add: 0, dup: 0, sus: 0, old: 0};
+  if (!rows.length) return st;
+  const c = formCols(rows[0].map(x => String(x).trim()));
+  if (c.id < 0) throw new Error('找不到「員工編號」欄位，請確認表單題目名稱');
+  const win = S.ckWindow || {};
+  for (const r of rows.slice(1)){
+    const rawT = c.time >= 0 ? r[c.time] : '';
+    const empId = normalizeCode(r[c.id]);
+    const name = c.name >= 0 ? String(r[c.name] ?? '').trim() : '';
+    const acct = c.acct >= 0 ? String(r[c.acct] ?? '').trim().toLowerCase() : '';
+    if (!empId && !name) continue;
+    const key = [rawT instanceof Date ? rawT.getTime() : String(rawT), empId, name, acct].join('|');
+    if (S.formSeen[key]){ st.old++; continue; }
+    S.formSeen[key] = 1;
+    const dt = parseFormTime(rawT), time = dt ? fmtTime(dt) : now();
+    const p = findByCode(empId), reasons = [];
+    if (!p) reasons.push('查無員工編號');
+    else if (c.name >= 0 && normName(name) !== normName(p.name)) reasons.push(`姓名不符（名單為 ${p.name}）`);
+    if (dt && win.start && dt < new Date(win.start)) reasons.push('早於開放時間');
+    if (dt && win.end && dt > new Date(win.end)) reasons.push('晚於截止時間');
+    if (acct){
+      const ids = S.formAcct[acct] || [];
+      const others = ids.filter(x => x !== empId);
+      if (others.length) reasons.push(`同一帳號已替 ${others.join('、')} 報到`);
+      if (!ids.includes(empId)) S.formAcct[acct] = ids.concat(empId);
+    }
+    if (reasons.length){
+      S.suspects.push({id: uid(), time, empId, name, acct, reason: reasons.join('；'), status: '待審', personId: p?.id || null, source});
+      log('可疑報到', `${empId} ${name}：${reasons.join('；')}（${source}）`);
+      st.sus++;
+    } else if (isCheckedIn(p)){
+      st.dup++;   // 本人重複送出，不重複報到
+    } else {
+      p.checkin = {time, method: '雲端表單'};
+      log('報到', `${p.unit} ${p.name}(${p.empId})，方式：雲端表單`);
+      st.add++;
+    }
+  }
+  return st;
+}
+const fmtStat = st => `新增報到 ${st.add}、可疑 ${st.sus}、重複送出 ${st.dup}`;
+
+// Google 試算表一般網址自動轉成 CSV 讀取網址（需「知道連結的任何人可檢視」）
+function formFetchUrl(u){
+  u = u.trim();
+  const m = u.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]{20,})/);
+  if (m && !/\/d\/e\//.test(u)){
+    const gid = (u.match(/[#&?]gid=(\d+)/) || [])[1];
+    return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv${gid ? '&gid=' + gid : ''}`;
+  }
+  return u;
+}
+let syncing = false, syncTimer = null;
+const mondayBoardId = () => (String(S.mondayBoard || '').match(/boards\/(\d+)/) || String(S.mondayBoard || '').match(/^\s*(\d{6,})\s*$/) || [])[1] || '';
+const syncSources = () => [['手機報到頁', S.mobileSyncUrl], ['Google 表單', S.formCsvUrl],
+  ['monday 看板', mondayBoardId() && S.mondayToken ? 'monday:' + mondayBoardId() : '']].filter(x => x[1]);
+
+// monday 看板：以 GraphQL API 讀取全部項目（每頁 500 筆），轉成「時間戳記／員工編號／姓名」表格
+async function mondayQuery(query, variables){
+  const res = await fetch('https://api.monday.com/v2', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'Authorization': S.mondayToken.trim(), 'API-Version': '2024-10'},
+    body: JSON.stringify({query, variables})
+  });
+  if (res.status === 401) throw new Error('monday API Token 無效或已過期');
+  if (!res.ok) throw new Error('monday HTTP ' + res.status);
+  const j = await res.json();
+  if (j.errors?.length) throw new Error('monday：' + (j.errors[0].message || '查詢失敗'));
+  return j.data;
+}
+async function fetchMondayRows(boardId){
+  const ITEMS = 'cursor items { id name created_at column_values { id text } }';
+  const d = await mondayQuery(`query ($b: [ID!]) { boards(ids: $b) { columns { id title } items_page(limit: 500) { ${ITEMS} } } }`, {b: [boardId]});
+  const board = d.boards?.[0];
+  if (!board) throw new Error('找不到 monday 看板 ' + boardId + '（請確認網址與 Token 權限）');
+  const idCol = board.columns.find(c => /員工編號|員編|工號/.test(c.title));
+  if (!idCol) throw new Error('monday 看板沒有欄名含「員工編號」的欄位');
+  const nameCol = board.columns.find(c => /姓名/.test(c.title));
+  let page = board.items_page, items = page.items.slice(), guard = 0;
+  while (page.cursor && guard++ < 20){
+    page = (await mondayQuery(`query ($c: String!) { next_items_page(limit: 500, cursor: $c) { ${ITEMS} } }`, {c: page.cursor})).next_items_page;
+    items = items.concat(page.items);
+  }
+  const val = (it, col) => (it.column_values.find(v => v.id === col.id)?.text || '').trim();
+  const head = nameCol ? ['時間戳記', '員工編號', '姓名'] : ['時間戳記', '員工編號'];
+  return [head].concat(items.map(it => {
+    const r = [new Date(it.created_at), val(it, idCol)];
+    if (nameCol) r.push(val(it, nameCol));
+    return r;
+  }));
+}
+async function fetchRows(url){
+  if (url.startsWith('monday:')) return fetchMondayRows(url.slice(7));
+  const u = formFetchUrl(url);
+  const res = await fetch(/^https?:/i.test(u) ? u + (u.includes('?') ? '&' : '?') + '_t=' + Date.now() : u, {cache: 'no-store'});
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const text = await res.text();
+  if (text.trim() === 'forbidden') throw new Error('同步金鑰錯誤，請確認網址中的 key 與 Code.gs 的 SYNC_KEY 相同');
+  if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('取得的是網頁不是資料，請確認網址（試算表需開放「知道連結的任何人可檢視」）');
+  const wb = XLSX.read(text, {type: 'string', raw: true});
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: true});
+}
+async function syncForm(silent){
+  const srcs = syncSources();
+  if (!srcs.length){ if (!silent) toast('請先在 ② 填入同步來源網址'); return; }
+  if (!S.people.length){ if (!silent) toast('請先匯入名單'); return; }
+  if (syncing) return;
+  syncing = true;
+  const msgs = [], errs = [];
+  let add = 0, sus = 0;
+  for (const [label, url] of srcs){
+    try {
+      const rows = await fetchRows(url);
+      const st = processFormRows(rows, label);
+      add += st.add; sus += st.sus;
+      msgs.push(`${label}：${fmtStat(st)}（共 ${Math.max(0, rows.length - 1)} 筆）`);
+    } catch(err){ errs.push(`${label}：${err.message}`); }
+  }
+  S.formLastSync = now();
+  save();
+  $('#formStatus').innerHTML = (msgs.length ? `<span class="tag ok">同步</span> ${S.formLastSync}　${esc(msgs.join('　｜　'))}` : '')
+    + (errs.length ? `<div><span class="tag bad">失敗</span> ${esc(errs.join('　｜　'))}。可改用「匯入回覆檔案」。</div>` : '');
+  if (errs.length && !silent) alert('同步失敗：\n' + errs.join('\n') + '\n\n可改由試算表「檔案 → 下載 → CSV/xlsx」後，用「匯入回覆檔案」。');
+  if (add || sus){ renderAll(); if (sus) beep('warn'); }
+  syncing = false;
+}
+function setAutoSync(){
+  clearInterval(syncTimer); syncTimer = null;
+  if (S.formAuto && syncSources().length){ syncTimer = setInterval(() => syncForm(true), 30000); syncForm(true); }
+}
+$('#btnSync').onclick = () => syncForm(false);
+$('#formUrl').onchange = e => { S.formUrl = e.target.value.trim(); save(); };
+$('#formCsvUrl').onchange = e => { S.formCsvUrl = e.target.value.trim(); save(); setAutoSync(); };
+$('#mobileSyncUrl').onchange = e => { S.mobileSyncUrl = e.target.value.trim(); save(); setAutoSync(); };
+$('#mondayFormUrl').onchange = e => { S.mondayFormUrl = e.target.value.trim(); save(); renderQrPanel(); };
+$('#mondayBoard').onchange = e => { S.mondayBoard = e.target.value.trim(); save(); setAutoSync(); };
+$('#mondayToken').onchange = e => {
+  S.mondayToken = e.target.value.trim(); save(); setAutoSync();
+  if (S.mondayToken && mondayBoardId()){ $('#formStatus').innerHTML = '連線測試中…'; syncForm(false); }
+};
+$('#mobileUrl').onchange = e => { S.mobileUrl = e.target.value.trim(); save(); renderQrPanel(); };
+$('#formPrefill').onchange = e => {
+  const v = e.target.value.trim();
+  if (v && !/EMPID/.test(v)) alert('預填連結中找不到 EMPID，請在「取得預先填入的連結」時，員工編號欄填 EMPID、姓名欄填 NAME。');
+  S.formPrefill = v; save(); renderQrPanel();
+};
+$('#formAuto').onchange = e => { S.formAuto = e.target.checked; save(); setAutoSync(); };
+$('#ckStart').onchange = e => { S.ckWindow.start = e.target.value; log('設定', `自助報到開放時間起：${e.target.value || '不限'}`); save(); };
+$('#ckEnd').onchange = e => { S.ckWindow.end = e.target.value; log('設定', `自助報到開放時間迄：${e.target.value || '不限'}`); save(); };
+$('#formFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (!S.people.length) return toast('請先匯入名單');
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), {type: 'array', cellDates: true});
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: true});
+    const st = processFormRows(rows, '檔案匯入');
+    save(); renderAll();
+    $('#formStatus').innerHTML = `<span class="tag ok">匯入完成</span> ${now()}「${esc(f.name)}」：${fmtStat(st)}，先前已處理 ${st.old} 筆`;
+  } catch(err){ alert('匯入失敗：' + err.message); }
+};
+
+function reviewSuspect(id, ok){
+  const x = S.suspects.find(s => s.id === id);
+  if (!x || x.status !== '待審') return;
+  if (ok){
+    const p = personById(x.personId);
+    if (!p) return alert('查無此員工編號，無法核准。若確為本人，請改用上方輸入姓名搜尋後手動報到。');
+    if (!confirm(`確認已核對 ${p.unit} ${p.name}（${p.empId}）為本人並在現場，核准報到？`)) return;
+    if (!isCheckedIn(p)) p.checkin = {time: now(), method: '表單（人工核准）'};
+    x.status = '已核准';
+    log('核准報到', `${p.unit} ${p.name}(${p.empId})，原因：${x.reason}`);
+  } else {
+    if (!confirm(`駁回 ${x.empId} ${x.name} 的表單報到？`)) return;
+    x.status = '已駁回';
+    log('駁回報到', `${x.empId} ${x.name}，原因：${x.reason}`);
+  }
+  save(); renderAll();
+}
+function renderForm(){
+  $('#formUrl').value = S.formUrl || '';
+  $('#formCsvUrl').value = S.formCsvUrl || '';
+  $('#mobileSyncUrl').value = S.mobileSyncUrl || '';
+  $('#mondayBoard').value = S.mondayBoard || '';
+  $('#mondayFormUrl').value = S.mondayFormUrl || '';
+  $('#mondayToken').value = S.mondayToken || '';
+  $('#mobileUrl').value = S.mobileUrl || '';
+  $('#formPrefill').value = S.formPrefill || '';
+  $('#formAuto').checked = !!S.formAuto;
+  $('#ckStart').value = S.ckWindow.start || '';
+  $('#ckEnd').value = S.ckWindow.end || '';
+  if (!$('#formStatus').innerHTML && S.formLastSync) $('#formStatus').textContent = `最後同步 ${S.formLastSync}`;
+  const needTok = !!mondayBoardId() && !S.mondayToken;
+  $('#mondayToken').style.borderColor = needTok ? 'var(--rose)' : '';
+  $('#mondayToken').placeholder = needTok ? '← 請貼上 monday API Token' : 'monday API Token';
+  if (needTok && !$('#formStatus').innerHTML) $('#formStatus').innerHTML = '<span class="tag warn">待設定</span> monday 看板已設定，請在 ② 貼上 API Token 後即可自動同步。';
+  const pending = S.suspects.filter(x => x.status === '待審').length;
+  $('#susCount').textContent = pending;
+  const nav = document.querySelector('nav button[data-view="checkin"]');
+  nav.textContent = pending ? `報到（待審 ${pending}）` : '報到';
+  const flt = $('#susFilter').value;
+  const list = S.suspects.filter(x => !flt || x.status === flt).slice().reverse();
+  $('#susBody').innerHTML = list.map(x => `<tr><td class="num">${esc(x.time)}</td><td class="num">${esc(x.empId)}</td><td>${esc(x.name)}</td>
+    <td class="muted">${esc(x.acct)}</td><td>${esc(x.reason)}</td>
+    <td>${x.status === '待審' ? '<span class="tag warn">待審</span>' : x.status === '已核准' ? '<span class="tag ok">已核准</span>' : '<span class="tag gray">已駁回</span>'}</td>
+    <td style="white-space:nowrap">${x.status === '待審' ? `<button class="btn sm primary" data-ok="${x.id}" ${x.personId ? '' : 'disabled title="查無員工編號"'}>核准</button> <button class="btn sm danger" data-no="${x.id}">駁回</button>` : ''}</td></tr>`).join('')
+    || `<tr><td colspan="7" class="muted">${flt === '待審' ? '目前沒有待審核的報到' : '尚無紀錄'}</td></tr>`;
+  $('#susBody').querySelectorAll('[data-ok]').forEach(b => b.onclick = () => reviewSuspect(b.dataset.ok, true));
+  $('#susBody').querySelectorAll('[data-no]').forEach(b => b.onclick = () => reviewSuspect(b.dataset.no, false));
+}
+$('#susFilter').onchange = renderForm;
+
+// 入口 QR 海報（A4 直式）
+$('#btnPoster').onclick = () => {
+  const url = ($('#formUrl').value || '').trim();
+  if (!/^https?:\/\//.test(url)) return toast('請先貼上表單網址（https:// 開頭）');
+  S.formUrl = url; save();
+  const q = makeQR(url);
+  const fmtW = v => v ? v.replace('T', ' ') : '';
+  const win = S.ckWindow.start || S.ckWindow.end ? `開放時間：${fmtW(S.ckWindow.start) || '即日起'} ～ ${fmtW(S.ckWindow.end) || '活動結束'}` : '';
+  const w = window.open('', '_blank');
+  if (!w) return alert('瀏覽器擋下了新視窗，請允許彈出視窗後再試');
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(S.title)} 自助報到海報</title><style>
+    @page{size:A4;margin:0}
+    body{margin:0;font-family:"Microsoft JhengHei",sans-serif;color:#2f2e33;background:#f6f1ea}
+    .p{width:210mm;height:297mm;box-sizing:border-box;padding:18mm 16mm;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;overflow:hidden}
+    .band{position:absolute;left:0;right:0;top:0;height:10mm;display:flex}.band i{flex:1}
+    .band.b{top:auto;bottom:0}
+    h1{font-size:30pt;margin:10mm 0 2mm;letter-spacing:3pt}
+    h2{font-size:44pt;margin:0 0 8mm;letter-spacing:10pt;color:#5f7d6e}
+    .qr{background:#fff;padding:6mm;border-radius:6mm;border:2mm solid #a3b9a2}
+    .qr svg{width:120mm;height:120mm;display:block}
+    .steps{font-size:17pt;line-height:1.9;margin-top:10mm;text-align:left}
+    .steps b{display:inline-block;width:10mm;height:10mm;line-height:10mm;text-align:center;border-radius:50%;background:#d4a5a5;color:#fff;margin-right:3mm;font-size:13pt}
+    .win{margin-top:6mm;font-size:15pt;color:#6b6870}
+    .note{font-size:12pt;color:#8a8790;margin-top:4mm}
+    .tip{position:fixed;top:4mm;right:4mm;font-size:11px;color:#999}
+    @media print{.tip{display:none}}
+  </style></head><body><div class="tip">Ctrl+P 列印（A4、無邊界）</div><div class="p">
+    <div class="band">${PALETTE.map(c => `<i style="background:${c}"></i>`).join('')}</div>
+    <h1>${esc(S.title)}</h1><h2>自助報到</h2>
+    <div class="qr">${q.createSvgTag({cellSize: 4, margin: 2, scalable: true})}</div>
+    <div class="steps"><div><b>1</b>手機相機掃描上方 QR Code</div><div><b>2</b>輸入「員工編號」與「姓名」並送出</div><div><b>3</b>完成報到，即具抽獎資格</div></div>
+    ${win ? `<div class="win">${esc(win)}</div>` : ''}
+    <div class="note">限本人報到；代他人報到經查核將取消得獎資格。無法報到請洽報到台工作人員。</div>
+    <div class="band b">${PALETTE.slice().reverse().map(c => `<i style="background:${c}"></i>`).join('')}</div>
+  </div></body></html>`);
+  w.document.close();
+};
+
+// 合併其他報到台匯出的 Excel：只新增報到，不覆蓋、不刪除
+$('#ckMergeInput').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: false});
+    const h = rows[0].map(x => String(x).trim());
+    const iId = h.findIndex(x => /員工編號|員編|工號/.test(x));
+    const iTime = h.findIndex(x => /報到時間/.test(x));
+    const iSt = h.findIndex(x => /報到狀態/.test(x));
+    if (iId < 0) return alert('找不到「員工編號」欄位');
+    let add = 0, already = 0, skip = 0; const notFound = [];
+    rows.slice(1).forEach(r => {
+      const id = normalizeCode(r[iId]); if (!id) return;
+      const t = iTime >= 0 ? String(r[iTime]).trim() : '';
+      const st = iSt >= 0 ? String(r[iSt]).trim() : '';
+      if ((iSt >= 0 && st !== '已報到') || (iSt < 0 && iTime >= 0 && !t)){ skip++; return; }
+      const p = findByCode(id);
+      if (!p){ notFound.push(id); return; }
+      if (isCheckedIn(p)){ already++; return; }
+      p.checkin = {time: t || now(), method: '合併匯入'}; add++;
+    });
+    log('合併報到', `檔案「${f.name}」：新增報到 ${add} 人，原已報到 ${already} 人，查無編號 ${notFound.length} 筆`);
+    save(); renderAll();
+    alert(`合併完成\n新增報到：${add} 人\n原本已報到：${already} 人\n未報到列（略過）：${skip} 筆\n查無編號：${notFound.length} 筆${notFound.length ? '\n' + notFound.slice(0, 20).join('、') : ''}`);
+  } catch(err){ alert('讀取失敗：' + err.message); }
+};
+
+// ---------- 抽獎舞台 ----------
+function drawSize(p){ return p ? Math.min(p.per || 1, remaining(p), pool().length, 50) : 0; }
+
+function renderStage(){
+  const pl = pool().length, ck = checkedCount();
+  $('#stTotal').textContent = S.people.length;
+  $('#stCk').textContent = ck;
+  $('#stWon').textContent = validWinners().length;
+  $('#stPool').textContent = pl;
+  $('#stHaha').textContent = hahaCount();
+  if (!prizeById(selPrizeId)) selPrizeId = S.prizes[0]?.id || null;
+  $('#prizeList').innerHTML = S.prizes.map(p => {
+    const r = remaining(p);
+    return `<button class="prizebtn ${p.id === selPrizeId ? 'sel' : ''} ${r === 0 ? 'done' : ''}" data-id="${p.id}" style="--pc:${prizeColor(p)}">
+      <span>${esc(p.name)}</span><small>${drawnCount(p.id)}/${p.qty}</small></button>`;
+  }).join('') || '<div class="muted">尚無獎項</div>';
+  $('#prizeList').querySelectorAll('.prizebtn').forEach(b => b.onclick = () => {
+    if (drawing) return;
+    selPrizeId = b.dataset.id; lastDrawIds = [];
+    $('#slots').innerHTML = PLACEHOLDER;
+    renderStage();
+  });
+  const p = prizeById(selPrizeId);
+  const title = $('#curPrize');
+  if (!S.people.length){ title.textContent = '請先匯入名單'; $('#curNote').innerHTML = ''; }
+  else if (p){
+    title.textContent = p.name;
+    const i = S.prizes.indexOf(p);
+    title.style.setProperty('--pc', PALETTE[i % PALETTE.length]);
+    title.style.setProperty('--pc2', PALETTE[(i + 3) % PALETTE.length]);
+    $('#curNote').innerHTML = [esc(p.note), `剩餘名額 <b>${remaining(p)} / ${p.qty}</b>`].filter(Boolean).join('　｜　');
+  }
+  const r = p ? remaining(p) : 0, n = drawSize(p);
+  $('#perInfo').innerHTML = p && n ? `本次抽出<b>${n}</b>名` : '';
+  let warn = '';
+  if (S.people.length && !ck) warn = '⚠ 目前沒有任何人完成報到，未報到者不具抽獎資格。請先到「報到」頁完成報到。';
+  else if (S.people.length && ck && !pl) warn = ck === hahaCount() ? `⚠ 已報到者年資皆未滿 ${S.minYears} 年（哈哈獎），沒有可抽人員。` : '⚠ 符合資格的已報到人員都已中獎，沒有可抽人員。';
+  $('#stageWarn').textContent = warn;
+  $('#btnDraw').disabled = drawing || !p || r === 0 || pl === 0;
+  $('#btnDraw').textContent = drawing ? '抽獎中…' : (p && r === 0 ? '此獎項已抽完' : (S.people.length && !ck ? '尚無人報到' : (pl === 0 && S.people.length ? '已無可抽人員' : '開始抽獎')));
+  if (!$('#slots').children.length) $('#slots').innerHTML = PLACEHOLDER;
+  if (lastDrawIds.length && !drawing) refreshLastCards();
+}
+
+// 依可用畫面與人數，自動找出讓姓名字級最大的欄列組合（人少字大、人多字小，盡量滿版）
+function layoutSlots(n){
+  const box = $('#slots');
+  if (!n) return;
+  const sm = box.parentElement;
+  const below = [...sm.children].filter(el => el !== box && el.getBoundingClientRect().top > box.getBoundingClientRect().top)
+    .filter(el => el.offsetHeight > 0).reduce((h, el) => h + el.offsetHeight + 12, 0);
+  const W = Math.max(240, box.clientWidth);
+  const padB = parseFloat(getComputedStyle($('main')).paddingBottom) || 0;
+  const H = Math.max(180, window.innerHeight - box.getBoundingClientRect().top - below - padB - 8);
+  const gap = n > 20 ? 10 : n > 6 ? 12 : 16;
+  let best = null;
+  for (let cols = 1; cols <= Math.min(n, 12); cols++){
+    const rows = Math.ceil(n / cols);
+    const cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows;
+    // 卡片內：單位＋姓名＋編號 約 2.2 倍姓名字高；三字姓名約 4 倍字寬
+    const fs = Math.min((ch - 20) / 2.2, (cw - 20) / 4);
+    if (!best || fs > best.fs) best = {cols, rows, cw, ch, fs};
+  }
+  const fs = Math.max(14, Math.min(best.fs, 260));
+  box.style.height = H + 'px';
+  box.style.gap = gap + 'px';
+  box.style.gridTemplateColumns = `repeat(${best.cols}, ${Math.floor(best.cw)}px)`;
+  box.style.gridAutoRows = Math.floor(best.ch) + 'px';
+  box.style.setProperty('--fs-name', fs + 'px');
+  box.style.setProperty('--fs-unit', Math.max(11, fs * 0.3) + 'px');
+  box.style.setProperty('--card-pad', Math.max(6, Math.min(24, best.ch * 0.06)) + 'px');
+  box.querySelectorAll('.card.win').forEach(fitName);
+}
+function buildSlots(n){
+  const box = $('#slots');
+  const off = randInt(PALETTE.length);
+  box.innerHTML = Array.from({length: n}, (_, i) =>
+    `<div class="card rolling" style="--cc:${PALETTE[(i + off) % PALETTE.length]}"><div class="scan"></div><div class="unit"></div><div class="name"></div><div class="eid"></div></div>`).join('');
+  layoutSlots(n);
+  return [...box.children];
+}
+// 視窗大小或全螢幕切換時重新排版
+let relayoutTimer = null;
+function relayout(){
+  clearTimeout(relayoutTimer);
+  relayoutTimer = setTimeout(() => { const n = $('#slots').querySelectorAll('.card').length; if (n) layoutSlots(n); }, 120);
+}
+window.addEventListener('resize', relayout);
+function fillCard(el, p){
+  el.querySelector('.unit').textContent = p.unit;
+  el.querySelector('.name').textContent = p.name;
+  el.querySelector('.eid').textContent = p.table ? `${p.empId}｜桌次 ${p.table}` : p.empId;
+}
+// 名字過長時自動縮小字級，避免換行
+function fitName(card){
+  const el = card.querySelector('.name');
+  el.style.fontSize = '';
+  let fs = parseFloat(getComputedStyle(el).fontSize);
+  const max = card.clientWidth - 16;
+  while (el.scrollWidth > max && fs > 12){ fs -= 2; el.style.fontSize = fs + 'px'; }
+}
+
+function startDraw(){
+  if (drawing) return;
+  const prize = prizeById(selPrizeId);
+  if (!prize) return toast('請先選擇獎項');
+  if (!S.people.length) return toast('請先匯入名單');
+  if (!checkedCount()) return toast('尚無人完成報到，無法抽獎');
+  const pl = pool(), r = remaining(prize);
+  if (!r) return toast('此獎項名額已抽完，可到「後台設定」增加名額');
+  if (!pl.length) return toast('已無可抽人員');
+  const n = drawSize(prize);
+  const picked = pickN(pl, n);
+  // 防呆第二道：抽出結果再次確認全部已報到、未中獎
+  const ex = excludedIds();
+  if (picked.some(p => !isCheckedIn(p) || !yearsOk(p) || ex.has(p.id))){ alert('資料異常：抽出名單含未報到、年資未滿或已中獎人員，已中止本次抽獎。'); return; }
+
+  drawing = true; lastDrawIds = [];
+  renderStage();
+  if (S.fx.on) BgFx.run(BgFx.pickKey(S.fx.style));
+  Music.draw(S.bgm, DRAW_MS);
+  const cards = buildSlots(n);
+  const bar = $('#prog');
+  const t0 = performance.now();
+  const lastFlip = new Array(n).fill(0);
+  const settleAt = cards.map((_, i) => DRAW_MS - (n > 1 ? (n - 1 - i) * Math.min(80, 600 / n) : 0));
+
+  function frame(t){
+    const el = t - t0;
+    bar.style.width = Math.min(100, el / DRAW_MS * 100) + '%';
+    cards.forEach((c, i) => {
+      if (c.dataset.done) return;
+      if (el >= settleAt[i]){
+        fillCard(c, picked[i]); c.dataset.done = 1;
+        c.classList.remove('rolling'); c.classList.add('win');
+        c.querySelector('.scan')?.remove();
+        fitName(c);
+        return;
+      }
+      const prog = el / DRAW_MS;
+      const interval = 45 + 260 * prog * prog * prog;   // 越接近結束越慢
+      if (t - lastFlip[i] > interval){ lastFlip[i] = t; fillCard(c, pl[randInt(pl.length)]); }
+    });
+    if (el < DRAW_MS + 20) requestAnimationFrame(frame);
+    else finish();
+  }
+  function finish(){
+    const time = now();
+    const recs = picked.map(p => ({id: uid(), personId: p.id, prizeId: prize.id, time, status: '有效'}));
+    S.winners.push(...recs);
+    lastDrawIds = recs.map(r => r.id);
+    log('抽獎', `${prize.name}：抽出 ${n} 名 → ` + picked.map(p => `${p.unit} ${p.name}(${p.empId})`).join('、'));
+    save();
+    drawing = false;
+    setTimeout(() => bar.style.width = '0', 600);
+    confetti();
+    renderAll();
+  }
+  requestAnimationFrame(frame);
+}
+
+// 舞台上的得獎卡片：可直接作廢（如未到場）
+function refreshLastCards(){
+  const cards = [...$('#slots').children];
+  lastDrawIds.forEach((wid, i) => {
+    const c = cards[i], w = S.winners.find(x => x.id === wid);
+    if (!c || !w) return;
+    c.classList.toggle('voided', w.status === '作廢');
+    if (!c.querySelector('.voidbtn') && w.status === '有效'){
+      const b = document.createElement('button');
+      b.className = 'voidbtn'; b.textContent = '作廢';
+      b.onclick = () => voidWinner(wid);
+      c.appendChild(b);
+    }
+    if (w.status === '作廢') c.querySelector('.voidbtn')?.remove();
+  });
+}
+
+function voidWinner(wid){
+  const w = S.winners.find(x => x.id === wid);
+  if (!w || w.status !== '有效') return;
+  const p = personById(w.personId), pr = prizeById(w.prizeId);
+  const reason = prompt(`確定作廢「${pr?.name}」得獎者：${p?.unit} ${p?.name}（${p?.empId}）？\n作廢後此名額可重新抽出。\n\n請輸入作廢原因：`, '未到場');
+  if (reason === null) return;
+  w.status = '作廢'; w.voidTime = now(); w.voidReason = reason || '未填'; w.returned = !!S.returnVoided;
+  log('作廢', `${pr?.name}：${p?.unit} ${p?.name}(${p?.empId})，原因：${w.voidReason}${w.returned ? '，已放回抽獎池' : ''}`);
+  save(); renderAll();
+  toast('已作廢，該名額可重新抽出');
+}
+
+$('#btnDraw').onclick = startDraw;
+document.addEventListener('keydown', e => {
+  if (curView !== 'stage') return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (e.code === 'Space' || e.code === 'Enter'){ e.preventDefault(); startDraw(); }
+});
+
+$('#btnFs').onclick = () => {
+  showView('stage');
+  document.body.classList.add('fs');
+  relayout();
+  document.documentElement.requestFullscreen?.().catch(() => {});
+};
+$('#btnFsExit').onclick = () => { document.body.classList.remove('fs'); relayout(); if (document.fullscreenElement) document.exitFullscreen(); };
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('fs'); relayout(); });
+
+// ---------- 抽獎動畫 ----------
+const sprinkle = (n, f) => Array.from({length: n}, (_, i) => f(i)).join('');
+const BUILTIN_FX = [
+  {id: 'cute', icon: '🐴', style: '可愛', title: '小馬蹦蹦跳', sub: 'KAWAII MODE', html: () =>
+    `<div class="fx-cute"><div class="c pony">🐴</div>` +
+    sprinkle(12, i => `<span class="e" style="left:${rnd(5, 88)}%;font-size:${rnd(22, 40)}px;animation-delay:${rnd(0, 1.6)}s">${['💗','💕','✨','🌸','💖'][i % 5]}</span>`) + `</div>`},
+  {id: 'dizzy', icon: '😵', style: '搞笑', title: '轉到頭暈了', sub: 'DIZZY MODE', html: () =>
+    `<div class="fx-dizzy"><div class="c pony">🐴</div><div class="orbit">` +
+    sprinkle(6, i => { const a = i / 6 * Math.PI * 2; return `<span style="left:${105 + Math.cos(a) * 110}px;top:${105 + Math.sin(a) * 110}px">${['⭐','💫','🌀'][i % 3]}</span>`; }) +
+    `</div><span class="e sweat" style="left:64%;top:22%">💦</span><span class="e" style="left:18%;top:12%;font-size:46px">😵‍💫</span></div>`},
+  {id: 'tech', icon: '🤖', style: '科技', title: '幸運運算中', sub: 'COMPUTING LUCK…', html: () =>
+    `<div class="fx-tech">` +
+    sprinkle(14, i => `<span class="e bin" style="left:${rnd(2, 96)}%;color:${PALETTE[i % PALETTE.length]};animation-delay:${rnd(0, 1.6)}s;animation-duration:${rnd(1.1, 2)}s">${Array.from({length: 18}, () => Math.random() < .5 ? 0 : 1).join('')}</span>`) +
+    `<div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="c core">LUCKY</div></div>`},
+  {id: 'red', icon: '🧧', style: '喜氣', title: '紅包下起來', sub: 'FORTUNE RAIN', html: () =>
+    `<div class="fx-red">` +
+    sprinkle(22, i => `<span class="e" style="left:${rnd(0, 92)}%;font-size:${rnd(26, 46)}px;animation-delay:${rnd(0, 1.6)}s;animation-duration:${rnd(1.2, 2)}s">${['🧧','💰','🪙','🧧','🍊'][i % 5]}</span>`) +
+    `<div class="c core">恭喜發財</div></div>`},
+  {id: 'dance', icon: '🕺', style: '歡樂', title: '大家一起嗨', sub: 'PARTY TIME', html: () =>
+    `<div class="fx-dance"><div class="light"></div><div class="ball">🪩</div><div class="d1">🕺</div><div class="d2">💃</div>` +
+    sprinkle(8, i => `<span class="e" style="left:${rnd(25, 70)}%;font-size:${rnd(24, 36)}px;--dx:${rnd(-80, 80)}px;animation-delay:${rnd(0, 1.4)}s">${['🎵','🎶','🎉'][i % 3]}</span>`) + `</div>`},
+  {id: 'race', icon: '🏇', style: '熱血', title: '一馬當先衝刺', sub: 'GALLOP!!', html: () =>
+    `<div class="fx-race">` +
+    sprinkle(8, i => `<div class="speed" style="top:${rnd(8, 70)}%;width:${rnd(60, 160)}px;left:0;background:linear-gradient(90deg,transparent,${PALETTE[i % PALETTE.length]});animation-delay:${rnd(0, .5)}s"></div>`) +
+    `<div class="flag">🏁</div><div class="ground"></div><div class="dust" style="animation-delay:-.08s">💨</div><div class="rider"><i>🏇</i></div></div>`}
+];
+
+// 自訂 GIF：存在 IndexedDB（容量比 localStorage 大）
+let customFx = [];
+const idb = {
+  db: null,
+  open(){
+    return new Promise((res, rej) => {
+      if (this.db) return res(this.db);
+      const rq = indexedDB.open('cf-weiya-gif', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('gif', {keyPath: 'id'});
+      rq.onsuccess = () => { this.db = rq.result; res(this.db); };
+      rq.onerror = () => rej(rq.error);
+    });
+  },
+  async tx(mode, fn){
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const t = db.transaction('gif', mode), st = t.objectStore('gif');
+      const rq = fn(st);
+      t.oncomplete = () => res(rq?.result); t.onerror = () => rej(t.error);
+    });
+  },
+  all(){ return this.tx('readonly', st => st.getAll()); },
+  put(rec){ return this.tx('readwrite', st => st.put(rec)); },
+  del(id){ return this.tx('readwrite', st => st.delete(id)); }
+};
+async function loadCustomFx(){
+  try {
+    customFx.forEach(c => URL.revokeObjectURL(c.url));
+    customFx = (await idb.all()).map(r => ({id: r.id, name: r.name, blob: r.blob, url: URL.createObjectURL(r.blob)}));
+  } catch(e){ customFx = []; }
+  renderFxGrid();
+}
+$('#gifInput').onchange = async e => {
+  const files = [...e.target.files];
+  for (const f of files){
+    if (f.size > 15 * 1024 * 1024){ toast(`「${f.name}」超過 15MB，略過`); continue; }
+    try { await idb.put({id: 'gif-' + uid(), name: f.name, blob: f}); log('新增動畫', `上傳 GIF：${f.name}`); }
+    catch(err){ alert('儲存 GIF 失敗：' + err.message); }
+  }
+  e.target.value = '';
+  save(); await loadCustomFx();
+  if (files.length) toast(`已加入 ${files.length} 個 GIF`);
+};
+function allFx(){
+  return BUILTIN_FX.map(f => ({...f, builtin: true}))
+    .concat(customFx.map(c => ({id: c.id, icon: '', style: '自訂', title: c.name.replace(/\.\w+$/, ''), sub: 'CUSTOM GIF', gif: c})));
+}
+function renderFxGrid(){
+  $('#fxOn').checked = !!S.fx.on;
+  $('#fxGrid').innerHTML = allFx().map(f => `<div class="fxitem">
+      <input type="checkbox" data-fx="${f.id}" ${S.fx.off.includes(f.id) ? '' : 'checked'}>
+      ${f.gif ? `<img src="${f.gif.url}" alt="">` : `<div class="ico">${f.icon}</div>`}
+      <div class="meta"><div>${esc(f.title)}</div><small>${esc(f.style)}</small></div>
+      <button class="btn sm" data-preview="${f.id}">預覽</button>
+      ${f.gif ? `<button class="btn sm danger" data-delgif="${f.id}">刪除</button>` : ''}
+    </div>`).join('');
+  $('#fxGrid').querySelectorAll('[data-fx]').forEach(cb => cb.onchange = () => {
+    const id = cb.dataset.fx;
+    S.fx.off = S.fx.off.filter(x => x !== id);
+    if (!cb.checked) S.fx.off.push(id);
+    save();
+  });
+  $('#fxGrid').querySelectorAll('[data-preview]').forEach(b => b.onclick = () => playFx(b.dataset.preview));
+  $('#fxGrid').querySelectorAll('[data-delgif]').forEach(b => b.onclick = async () => {
+    const f = customFx.find(c => c.id === b.dataset.delgif);
+    if (!confirm(`刪除 GIF「${f?.name}」？`)) return;
+    await idb.del(b.dataset.delgif); log('刪除動畫', f?.name); save(); loadCustomFx();
+  });
+}
+$('#fxOn').onchange = e => { S.fx.on = e.target.checked; save(); };
+
+// ---------- 全螢幕背景動畫（後層在畫面內容後方；前層少量粒子飄在卡片前方，揭曉前淡出） ----------
+const BgFx = (() => {
+  const FADE_MS = 600, bg = $('#fxBg'), fg = $('#fxFront'), ctxB = bg.getContext('2d'), ctxF = fg.getContext('2d');
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  let C = ctxB, W = 0, H = 0, DPR = 1, raf = 0;
+  function resize(){
+    DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    for (const c of [bg, fg]){ c.width = W * DPR; c.height = H * DPR; c.getContext('2d').setTransform(DPR, 0, 0, DPR, 0, 0); }
+  }
+  window.addEventListener('resize', resize); resize();
+const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+function emoji(ch, x, y, size, rot = 0, flip = false, sx = 1, sy = 1){
+  C.save(); C.translate(x, y); if (rot) C.rotate(rot); C.scale((flip ? -1 : 1) * sx, sy);
+  C.font = `${size}px ${EMOJI_FONT}`; C.textAlign = 'center'; C.textBaseline = 'middle';
+  C.fillText(ch, 0, 0); C.restore();
+}
+function glow(x, y, r, rgb, a){
+  const g = C.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  C.fillStyle = g; C.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function txt(str, x, y, size, fill, o = {}){
+  C.save(); C.font = `${o.weight || 'bold'} ${size}px ${o.font || '"Microsoft JhengHei","PingFang TC",sans-serif'}`;
+  C.textAlign = o.align || 'center'; C.textBaseline = 'middle';
+  if (o.stroke){ C.lineWidth = o.lw || Math.max(3, size * .12); C.strokeStyle = o.stroke; C.lineJoin = 'round'; C.strokeText(str, x, y); }
+  if (o.glow){ C.shadowColor = o.glow; C.shadowBlur = o.blur || 20; }
+  C.fillStyle = fill; C.fillText(str, x, y); C.restore();
+}
+const FRONT = .35;                       // 約三分之一粒子畫在前層
+const fr = () => Math.random() < FRONT;
+const wrapY = (y, span) => ((y % span) + span) % span;
+
+const STYLES = {
+  cute: {name: '可愛', title: '小馬蹦蹦跳', init(){
+      this.f = Array.from({length: 54}, () => ({x: rnd(0, W), y: rnd(0, H + 260), s: rnd(28, 70), v: rnd(110, 260), ph: rnd(0, 6), ch: pick(['💗','💕','✨','🌸','💖','🎀']), fr: fr()}));
+      this.p = Array.from({length: 6}, (_, i) => ({x: W * (i + .5) / 6, s: rnd(90, 140), sp: rnd(5, 7), ph: rnd(0, 3)}));
+    }, draw(t, front){
+      if (!front){
+        glow(W / 2, H * .9, H * .75, '211,169,194', .28);
+        for (const p of this.p){ const b = Math.abs(Math.sin(t * p.sp + p.ph)); emoji('🐴', p.x, H - p.s * .55 - b * 90, p.s, 0, false, 1.1 - b * .15, .88 + b * .2); }
+      }
+      for (const o of this.f) if (o.fr === front) emoji(o.ch, o.x + Math.sin(t * 2 + o.ph) * 30, wrapY(o.y - o.v * t, H + 260) - 100, o.s, Math.sin(t * 3 + o.ph) * .3);
+    }},
+  dizzy: {name: '搞笑', title: '轉到頭暈了', init(){
+      this.m = Array.from({length: 8}, () => ({x: rnd(.05, .95), y: rnd(.08, .92), s: rnd(50, 90), ph: rnd(0, 6), fr: fr()}));
+    }, draw(t, front){
+      const cx = W / 2, cy = H * .55, R = Math.min(W, H);
+      if (!front){ C.globalAlpha *= .3; emoji('🐴', cx, cy, R * .7, t * 2.6, false, 1 + Math.sin(t * 5) * .08, 1 + Math.cos(t * 5) * .08); C.globalAlpha /= .3; }
+      // 外圈星星在後層、內圈在前層，看起來繞著卡片轉
+      const k = front ? 1 : 0, n = k ? 10 : 16, r = R * (k ? .3 : .47), dir = k ? -1 : 1;
+      for (let i = 0; i < n; i++){ const a = i / n * Math.PI * 2 + t * 1.6 * dir; emoji(['⭐','💫','🌀'][i % 3], cx + Math.cos(a) * r * 1.5, cy + Math.sin(a) * r, k ? 44 : 58, a); }
+      for (const o of this.m) if (o.fr === front) emoji(o.ph > 3 ? '😵‍💫' : '💦', o.x * W + Math.sin(t * 6 + o.ph) * 18, o.y * H + Math.cos(t * 5 + o.ph) * 14, o.s, Math.sin(t * 8 + o.ph) * .4);
+    }},
+  tech: {name: '科技', title: '幸運運算中', init(){
+      this.cols = Array.from({length: Math.ceil(W / 22)}, (_, i) => ({x: i * 22 + 6, y: rnd(-H, H), v: rnd(260, 620), c: pick(PALETTE), chars: Array.from({length: 26}, () => Math.random() < .5 ? '0' : '1'), fr: Math.random() < .18}));
+    }, update(dt){ for (const c of this.cols){ c.y += c.v * dt; if (c.y - 26 * 20 > H) c.y = rnd(-200, 0); } },
+    draw(t, front){
+      const base = C.globalAlpha;
+      C.font = `16px Consolas,monospace`; C.textAlign = 'center';
+      for (const c of this.cols){ if (c.fr !== front) continue;
+        for (let j = 0; j < c.chars.length; j++){ const y = c.y - j * 20; if (y < -20 || y > H + 20) continue;
+          C.fillStyle = j === 0 ? '#f6f1ea' : c.c; C.globalAlpha = base * Math.max(0, .6 - j * .022);
+          if (Math.random() < .02) c.chars[j] = c.chars[j] === '0' ? '1' : '0'; C.fillText(c.chars[j], c.x, y); }
+      }
+      C.globalAlpha = base;
+      if (!front){
+        const cx = W / 2, cy = H * .55, R = Math.min(W, H);
+        [[.46, 2, [14, 10], PALETTE[6], .5], [.36, 3, [3, 9], PALETTE[4], -.8], [.27, 4, [60, 30], PALETTE[0], 1.4]].forEach(([r, lw, dash, col, sp]) => {
+          C.save(); C.translate(cx, cy); C.rotate(t * sp); C.setLineDash(dash); C.lineWidth = lw; C.strokeStyle = col; C.globalAlpha = base * .6;
+          C.beginPath(); C.ellipse(0, 0, R * r * 1.5, R * r, 0, 0, Math.PI * 2); C.stroke(); C.restore();
+        });
+      } else {
+        const sy = (t * .55 % 1) * H, g = C.createLinearGradient(0, sy - 80, 0, sy + 10);
+        g.addColorStop(0, 'rgba(147,189,182,0)'); g.addColorStop(1, 'rgba(147,189,182,.3)'); C.fillStyle = g; C.fillRect(0, sy - 80, W, 90);
+      }
+    }},
+  red: {name: '喜氣', title: '紅包下起來', init(){
+      this.f = Array.from({length: 90}, () => ({x: rnd(0, W), y: rnd(-H, H), s: rnd(28, 66), v: rnd(220, 480), r: rnd(0, 6), vr: rnd(-3, 3), ch: pick(['🧧','🧧','💰','🪙','🍊']), fr: fr()}));
+    }, update(dt){ for (const o of this.f){ o.y += o.v * dt; o.r += o.vr * dt; if (o.y > H + 60){ o.y = rnd(-120, -40); o.x = rnd(0, W); } } },
+    draw(t, front){
+      if (!front){
+        glow(W / 2, H * .5, Math.max(W, H) * .6, '217,188,140', .2);
+        C.save(); C.globalAlpha *= .16 + Math.sin(t * 6) * .03; C.fillStyle = '#d9bc8c';
+        C.font = `bold ${Math.min(W / 4.6, H / 2.4)}px "Microsoft JhengHei",sans-serif`; C.textAlign = 'center'; C.textBaseline = 'middle';
+        C.fillText('恭喜發財', W / 2, H * .55); C.restore();
+      }
+      for (const o of this.f) if (o.fr === front) emoji(o.ch, o.x + Math.sin(t * 2 + o.r) * 20, o.y, o.s, o.r);
+    }},
+  dance: {name: '歡樂', title: '大家一起嗨', init(){
+      this.n = Array.from({length: 36}, () => ({x: rnd(.08, .92) * W, y: rnd(0, H + 100), s: rnd(30, 58), v: rnd(80, 180), ph: rnd(0, 6), ch: pick(['🎵','🎶','🎉','✨']), fr: fr()}));
+    }, draw(t, front){
+      if (!front){
+        const base = C.globalAlpha;
+        for (const [ox, b0, col] of [[0, .35, PALETTE[0]], [W, Math.PI - .35, PALETTE[2]], [W * .5, Math.PI / 2, PALETTE[3]]]){
+          const a = b0 + Math.sin(t * 2.2 + ox) * .55, len = Math.hypot(W, H);
+          C.save(); C.translate(ox, -20); C.rotate(a); const g = C.createLinearGradient(0, 0, len, 0);
+          g.addColorStop(0, col + 'aa'); g.addColorStop(1, col + '00'); C.fillStyle = g; C.globalAlpha = base * .6;
+          C.beginPath(); C.moveTo(0, 0); C.lineTo(len, -len * .12); C.lineTo(len, len * .12); C.closePath(); C.fill(); C.restore();
+        }
+        emoji('🪩', W / 2, 70, 90, t * 2.5);
+        const b1 = Math.abs(Math.sin(t * 7)), b2 = Math.abs(Math.cos(t * 7));
+        emoji('🕺', W * .09, H - 110 - b1 * 50, 170, Math.sin(t * 7) * .2);
+        emoji('💃', W * .91, H - 110 - b2 * 50, 170, Math.cos(t * 7) * .2);
+      }
+      for (const o of this.n) if (o.fr === front) emoji(o.ch, o.x + Math.sin(t * 2 + o.ph) * 40, wrapY(o.y - o.v * t, H + 100), o.s, Math.sin(t * 3 + o.ph) * .4);
+    }},
+  race: {name: '熱血', title: '一馬當先衝刺', init(){
+      this.l = Array.from({length: 4}, (_, i) => ({y: H * (.3 + i * .19), s: rnd(100, 150), v: rnd(.55, .85), ph: rnd(0, 1), fr: i % 2 === 1}));
+      this.sp = Array.from({length: 46}, () => ({y: rnd(0, H), w: rnd(80, 260), v: rnd(900, 1800), x: rnd(0, W), c: pick(PALETTE), fr: fr()}));
+    }, update(dt){ for (const s of this.sp){ s.x -= s.v * dt; if (s.x + s.w < 0){ s.x = W + rnd(0, 200); s.y = rnd(0, H); } } },
+    draw(t, front){
+      for (const s of this.sp){ if (s.fr !== front) continue;
+        const g = C.createLinearGradient(s.x, 0, s.x + s.w, 0); g.addColorStop(0, s.c + '00'); g.addColorStop(1, s.c + 'cc'); C.fillStyle = g; C.fillRect(s.x, s.y, s.w, 3); }
+      if (!front){
+        C.strokeStyle = 'rgba(217,188,140,.5)'; C.lineWidth = 3; C.setLineDash([40, 40]); C.lineDashOffset = t * 400;
+        for (const l of this.l){ C.beginPath(); C.moveTo(0, l.y + l.s * .45); C.lineTo(W, l.y + l.s * .45); C.stroke(); }
+        C.setLineDash([]);
+        emoji('🏁', W - 60, H * .2, 70, Math.sin(t * 10) * .15);
+      }
+      for (const l of this.l){ if (l.fr !== front) continue;
+        const x = ((t * l.v + l.ph) % 1.3) * (W + 400) - 200, hop = Math.abs(Math.sin(t * 18 + l.ph * 9)) * 16;
+        emoji('💨', x - l.s * .9, l.y + 10, l.s * .5); emoji('🏇', x, l.y - hop, l.s, 0, true);
+      }
+    }},
+  // ===================== 有梗系列 =====================
+  curtain: {group: 'meme', name: '窗簾梗', title: '拉開好運簾', ownFront: true, init(){
+      this.sp = Array.from({length: 46}, () => ({x: rnd(0, W), y: rnd(80, H), s: rnd(18, 42), ph: rnd(0, 6)}));
+    }, draw(t, front){
+      const s = t * 1000, ease = x => x < 0 ? 0 : x > 1 ? 1 : (1 - Math.cos(x * Math.PI)) / 2;
+      const cover = ease((s - 100) / 1000) * (1 - ease((s - 1900) / 800));   // 0.1～1.1 秒關上，1.9～2.7 秒拉開
+      if (!front){
+        glow(W / 2, H * .1, H, '217,188,140', .3);
+        if (s > 1900){ const a = Math.min(1, (s - 1900) / 400); for (const p of this.sp){ C.save(); C.globalAlpha *= a * (.5 + .5 * Math.sin(t * 8 + p.ph)); emoji('✨', p.x, p.y, p.s); C.restore(); } }
+        return;
+      }
+      const pw = W / 2 * (.06 + .9 * cover), sway = Math.sin(t * 3) * 14 * cover;
+      const panel = left => {
+        const x0 = left ? 0 : W - pw, g = C.createLinearGradient(x0, 0, x0 + pw, 0), folds = 10;
+        for (let i = 0; i <= folds; i++) g.addColorStop(i / folds, i % 2 ? '#c39499' : '#7a5260');
+        C.fillStyle = g; C.beginPath();
+        if (left){ C.moveTo(0, 0); C.lineTo(pw, 0); C.quadraticCurveTo(pw + sway, H * .6, pw - 14 + sway * 1.6, H); C.lineTo(0, H); }
+        else { C.moveTo(W, 0); C.lineTo(W - pw, 0); C.quadraticCurveTo(W - pw - sway, H * .6, W - pw + 14 - sway * 1.6, H); C.lineTo(W, H); }
+        C.closePath(); C.fill();
+        const sh = C.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.35)'); C.fillStyle = sh; C.fill();
+        C.strokeStyle = 'rgba(217,188,140,.85)'; C.lineWidth = 5; C.stroke();
+      };
+      panel(true); panel(false);
+      // 窗簾帷幔與流蘇
+      const vh = 74, vg = C.createLinearGradient(0, 0, 0, vh); vg.addColorStop(0, '#5e3c46'); vg.addColorStop(1, '#8f5f66');
+      C.fillStyle = vg; C.fillRect(0, 0, W, vh);
+      for (let x = 0; x < W + 80; x += 80){ C.beginPath(); C.arc(x + 40, vh, 40, 0, Math.PI); C.fill(); emoji('🔸', x + 40, vh + 44, 18); }
+      C.fillStyle = '#d9bc8c'; C.fillRect(0, vh - 6, W, 4);
+      txt('✦ 拉開好運簾・好運滾滾來 ✦', W / 2, vh / 2 - 2, 30, '#f3dfb4', {glow: '#d9bc8c', blur: 14});
+      if (cover > .5){ C.save(); C.globalAlpha *= (cover - .5) * 2; txt('好運即將揭「簾」！', W / 2, H * .56, Math.min(W * .07, 96), '#f6e3b8', {stroke: 'rgba(60,30,40,.85)', glow: '#d9bc8c', blur: 30}); C.restore(); }
+    }},
+  danmaku: {group: 'meme', name: '直播彈幕', title: '彈幕刷起來', init(){
+      const cols = ['#ffffff', '#ffe08a', '#ffc0c0', '#bdf2d5', '#c6dcff', '#e7cfff'], rows = Math.max(4, Math.floor((H - 160) / 54));
+      this.c = Array.from({length: 64}, (_, i) => ({s: pick(DANMAKU), y: 120 + (i % rows) * 54 + rnd(-6, 6), x: rnd(.1, 1.7) * W, v: rnd(380, 760), size: rnd(26, 44), col: pick(cols), fr: Math.random() < .45}));
+      this.h = Array.from({length: 22}, () => ({off: rnd(0, 1), v: rnd(.5, .9), sx: rnd(-50, 30), ch: pick(['❤️','💖','👍','😍','🔥']), s: rnd(28, 48)}));
+    }, update(dt){ for (const m of this.c){ m.x -= m.v * dt; if (m.x < -m.s.length * m.size * 1.1){ m.x = W + rnd(0, 300); m.s = pick(DANMAKU); } } },
+    draw(t, front){
+      if (!front){
+        C.save(); C.fillStyle = 'rgba(0,0,0,.5)'; C.beginPath(); C.roundRect(22, 84, 370, 52, 12); C.fill(); C.restore();
+        C.save(); C.fillStyle = '#e0525a'; C.beginPath(); C.roundRect(32, 94, 88, 32, 8); C.fill(); C.restore();
+        txt('● LIVE', 76, 110, 20, '#fff');
+        txt(`👀 ${(9527 + Math.floor(t * 1321)).toLocaleString()} 人觀看中`, 136, 110, 22, '#f2ede5', {align: 'left', weight: 'normal'});
+        for (const h of this.h){ const p = (h.off + t * h.v) % 1; C.save(); C.globalAlpha *= Math.sin(p * Math.PI); emoji(h.ch, W - 90 + h.sx + Math.sin(p * 12) * 24, H - 60 - p * H * .7, h.s * (.7 + p * .5)); C.restore(); }
+      }
+      for (const m of this.c) if (m.fr === front) txt(m.s, m.x, m.y, m.size, m.col, {align: 'left', stroke: 'rgba(0,0,0,.8)', lw: 6});
+    }},
+  gacha: {group: 'meme', name: '抽卡', title: '十連抽 SSR 確定', init(){
+      this.st = Array.from({length: 56}, () => ({a: rnd(0, 6.283), d: rnd(0, 1), v: rnd(.25, .6), s: rnd(16, 36), fr: fr()}));
+      this.beams = Array.from({length: 8}, (_, i) => ({x: rnd(.05, .95) * W, t0: rnd(0, 1.2), w: rnd(40, 120), fr: i % 3 === 0}));
+    }, draw(t, front){
+      const r = t < 1 ? {k: 'R', c: '155,176,196'} : t < 1.9 ? {k: 'SR', c: '186,150,240'} : {k: 'SSR', c: '255,210,110'};
+      const cx = W / 2, cy = H * .55;
+      if (!front){
+        C.save(); C.translate(cx, cy); C.rotate(t * .7); const n = 28, R = Math.hypot(W, H);
+        for (let i = 0; i < n; i++){ C.beginPath(); C.moveTo(0, 0); C.arc(0, 0, R, i / n * 6.283, (i + .5) / n * 6.283); C.closePath(); C.fillStyle = `rgba(${r.c},${i % 2 ? .1 : .2})`; C.fill(); }
+        C.restore();
+        glow(cx, cy, Math.min(W, H) * .65, r.c, r.k === 'SSR' ? .6 : .35);
+      }
+      for (const b of this.beams) if (b.fr === front){
+        const p = (((t - b.t0) % 1.2) + 1.2) % 1.2 / 1.2, a = Math.sin(p * Math.PI), g = C.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, `rgba(${r.c},0)`); g.addColorStop(.5, `rgba(${r.c},${.6 * a})`); g.addColorStop(1, `rgba(${r.c},0)`); C.fillStyle = g; C.fillRect(b.x - b.w / 2, 0, b.w, H);
+      }
+      for (const s of this.st) if (s.fr === front){ const d = (s.d + t * s.v) % 1, R = Math.hypot(W, H) * .6 * d; emoji(r.k === 'SSR' ? '🌟' : '✨', cx + Math.cos(s.a) * R * 1.3, cy + Math.sin(s.a) * R, s.s * (.6 + d)); }
+      if (front){
+        const size = (r.k === 'SSR' ? Math.min(W * .22, H * .4) : Math.min(W * .13, H * .26)) * (1 + Math.sin(t * 12) * .04);
+        txt(r.k, cx, cy, size, `rgb(${r.c})`, {stroke: 'rgba(40,28,10,.85)', lw: size * .06, glow: `rgb(${r.c})`, blur: 40, font: 'Impact,"Arial Black",sans-serif'});
+        if (r.k === 'SSR') txt('★★★★★ 確定演出！', cx, cy + size * .62, Math.min(50, W * .032), '#fff3c4', {stroke: 'rgba(0,0,0,.65)', glow: '#ffd36e'});
+      }
+    }},
+  stock: {group: 'meme', name: '股市梗', title: '年終一路長紅', init(){
+      let v = 100; this.k = Array.from({length: 64}, () => { const o = v; v += rnd(-2.5, 5.5); return {o, c: v, h: Math.max(o, v) + rnd(0, 3), l: Math.min(o, v) - rnd(0, 3)}; });
+      this.min = Math.min(...this.k.map(k => k.l)); this.max = Math.max(...this.k.map(k => k.h));
+      this.tags = Array.from({length: 20}, () => ({x: rnd(.05, .95) * W, y: rnd(0, H + 200), v: rnd(90, 210), s: pick(['漲停！','漲停！','🚀','📈','🐂','加碼！','▲9.99%','🧧']), fr: fr()}));
+      this.tw = 0;
+    }, draw(t, front){
+      if (!front){
+        const L = 40, R0 = W - 60, T = 120, B = H - 90, cw = (R0 - L) / this.k.length;
+        const shown = Math.min(this.k.length, Math.floor(this.k.length * Math.min(1, t / 2.6)) + 1);
+        const Y = v => B - (v - this.min) / (this.max - this.min) * (B - T);
+        C.strokeStyle = 'rgba(255,255,255,.07)'; C.lineWidth = 1;
+        for (let i = 0; i < 6; i++){ const y = T + (B - T) * i / 5; C.beginPath(); C.moveTo(L, y); C.lineTo(R0, y); C.stroke(); }
+        for (let i = 0; i < shown; i++){
+          const k = this.k[i], x = L + i * cw + cw / 2, col = k.c >= k.o ? '#e05a62' : '#4fb07c';
+          C.strokeStyle = col; C.fillStyle = col; C.lineWidth = 2;
+          C.beginPath(); C.moveTo(x, Y(k.h)); C.lineTo(x, Y(k.l)); C.stroke();
+          C.fillRect(x - cw * .32, Y(Math.max(k.o, k.c)), cw * .64, Math.max(2, Math.abs(Y(k.o) - Y(k.c))));
+        }
+        C.save(); C.strokeStyle = '#ffd36e'; C.lineWidth = 4; C.shadowColor = '#ffd36e'; C.shadowBlur = 16; C.beginPath();
+        for (let i = 0; i < shown; i++){ const x = L + i * cw + cw / 2, y = Y(this.k[i].c); i ? C.lineTo(x, y) : C.moveTo(x, y); } C.stroke(); C.restore();
+        const lk = this.k[shown - 1], lx = L + (shown - 1) * cw + cw / 2;
+        txt(`尾牙指數 ${Math.round(lk.c * 99).toLocaleString()} ▲`, Math.min(lx, R0 - 10), Y(lk.c) - 34, 30, '#ff7a7a', {align: 'right', glow: '#ff6b6b', stroke: 'rgba(0,0,0,.6)'});
+        C.fillStyle = 'rgba(10,12,16,.75)'; C.fillRect(0, H - 44, W, 44);
+        C.save(); C.font = 'bold 22px "Microsoft JhengHei",sans-serif'; const tw = C.measureText(TICKER).width; C.restore();
+        const off = -((t * 240) % tw);
+        for (let x = off; x < W; x += tw) txt(TICKER, x, H - 22, 22, '#ffd7a0', {align: 'left'});
+      }
+      for (const g of this.tags) if (g.fr === front){
+        const y = ((g.y - g.v * t) % (H + 200) + H + 200) % (H + 200) - 60;
+        if (/漲停|加碼|▲/.test(g.s)){ C.save(); C.font = 'bold 30px "Microsoft JhengHei",sans-serif'; const w = C.measureText(g.s).width + 30; C.fillStyle = '#d9474f'; C.beginPath(); C.roundRect(g.x - w / 2, y - 24, w, 48, 24); C.fill(); C.restore(); txt(g.s, g.x, y, 30, '#fff'); }
+        else emoji(g.s, g.x, y, 54, Math.sin(t * 3 + g.x) * .2);
+      }
+    }},
+  ai: {group: 'meme', name: 'AI 梗', title: 'AI 運算中 99%', init(){
+      this.n = Array.from({length: 48}, () => ({x: rnd(0, W), y: rnd(90, H), vx: rnd(-24, 24), vy: rnd(-24, 24), c: pick(PALETTE)}));
+    }, update(dt){ for (const p of this.n){ p.x += p.vx * dt; p.y += p.vy * dt; if (p.x < 0 || p.x > W) p.vx *= -1; if (p.y < 80 || p.y > H) p.vy *= -1; } },
+    draw(t, front){
+      if (!front){
+        const n = this.n;
+        for (let i = 0; i < n.length; i++) for (let j = i + 1; j < n.length; j++){
+          const d = Math.hypot(n[i].x - n[j].x, n[i].y - n[j].y); if (d > 240) continue;
+          C.strokeStyle = `rgba(147,189,182,${(1 - d / 240) * .45})`; C.lineWidth = 1.2; C.beginPath(); C.moveTo(n[i].x, n[i].y); C.lineTo(n[j].x, n[j].y); C.stroke();
+          const p = (t * 1.3 + (i * 7 + j * 13) % 10 / 10) % 1;
+          C.fillStyle = '#e6f5ee'; C.beginPath(); C.arc(n[i].x + (n[j].x - n[i].x) * p, n[i].y + (n[j].y - n[i].y) * p, 2.4, 0, 7); C.fill();
+        }
+        for (const p of n){ C.fillStyle = p.c; C.beginPath(); C.arc(p.x, p.y, 4 + Math.sin(t * 6 + p.x) * 1.5, 0, 7); C.fill(); }
+      } else {
+        const top = (document.querySelector('header')?.getBoundingClientRect().bottom || 60) + 12, cw2 = Math.min(560, W * .38);
+        const shown = Math.min(AI_LINES.length, Math.floor(t / .38) + 1), first = Math.max(0, shown - 3);
+        C.save(); C.fillStyle = 'rgba(10,14,18,.8)'; C.strokeStyle = 'rgba(147,189,182,.6)'; C.lineWidth = 1.5; C.beginPath(); C.roundRect(20, top, cw2, 3 * 30 + 22, 12); C.fill(); C.stroke(); C.restore();
+        for (let i = first; i < shown; i++){
+          const full = AI_LINES[i], line = i === shown - 1 ? full.slice(0, Math.floor(((t / .38) % 1) * full.length) + 1) : full;
+          txt(line, 36, top + 26 + (i - first) * 30, 19, i === shown - 1 ? '#c9f2df' : '#8fbfae', {align: 'left', weight: 'normal', font: 'Consolas,"Microsoft JhengHei",monospace'});
+        }
+        const pct = t < 1.2 ? Math.floor(t / 1.2 * 99) : 99, cx = W / 2, cy = H * .55, pw = Math.min(760, W * .62);
+        C.save(); C.fillStyle = 'rgba(18,22,28,.86)'; C.strokeStyle = '#93bdb6'; C.lineWidth = 2; C.beginPath(); C.roundRect(cx - pw / 2, cy - 95, pw, 190, 20); C.fill(); C.stroke(); C.restore();
+        txt('🤖 AI 好運演算中…', cx, cy - 50, 34, '#e8f6f1');
+        const bw = pw - 80, bx = cx - bw / 2; C.fillStyle = 'rgba(255,255,255,.1)'; C.beginPath(); C.roundRect(bx, cy - 12, bw, 26, 13); C.fill();
+        const g = C.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#93bdb6'); g.addColorStop(1, '#b3abc9'); C.fillStyle = g; C.beginPath(); C.roundRect(bx, cy - 12, bw * pct / 100, 26, 13); C.fill();
+        txt(`${pct}%`, cx, cy + 1, 18, '#1f2328');
+        if (pct === 99){ C.save(); C.globalAlpha *= .6 + .4 * Math.sin(t * 8); txt('（卡在 99% 是 AI 的傳統，請稍候）', cx, cy + 45, 20, '#d8d2c8', {weight: 'normal'}); C.restore(); }
+        txt('金簾獎等級 AI 模型認證', cx, cy + 76, 14, '#8f8b85', {weight: 'normal'});
+      }
+    }},
+  relay: {group: 'meme', name: '馬年交棒', title: '馬上有錢・羊羊得意', init(){
+      this.fw = []; this.next = 0;
+      this.fu = Array.from({length: 26}, () => ({x: rnd(0, W), y: rnd(-H, H), v: rnd(120, 260), r: rnd(0, 6), vr: rnd(-1.5, 1.5), s: rnd(36, 62), fr: fr()}));
+    }, update(dt, t){
+      if (t > this.next){
+        this.next = t + rnd(.22, .4);
+        const x = rnd(.1, .9) * W, y = rnd(.12, .5) * H, col = pick(PALETTE.concat(['#ffd36e', '#ff9a8a', '#fff1c1']));
+        const front = Math.random() < .5; for (let i = 0; i < 48; i++){ const a = i / 48 * 6.283, sp = rnd(150, 330); this.fw.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, col, fr: front}); }
+      }
+      for (const p of this.fw){ p.vy += 170 * dt; p.vx *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * .9; }
+      this.fw = this.fw.filter(p => p.life > 0);
+      for (const f of this.fu){ f.y += f.v * dt; f.r += f.vr * dt; if (f.y > H + 60){ f.y = rnd(-120, -40); f.x = rnd(0, W); } }
+    }, draw(t, front){
+      if (!front){
+        const base = C.globalAlpha; C.save(); for (const p of this.fw){ if (p.fr) continue; C.globalAlpha = Math.max(0, p.life) * base; C.fillStyle = p.col; C.beginPath(); C.arc(p.x, p.y, 3.2, 0, 7); C.fill(); } C.restore();
+        C.save(); C.globalAlpha *= .15; txt('馬上有錢・羊羊得意', W / 2, H * .55, Math.min(W / 7.5, H / 4), '#ffd36e'); C.restore();
+      } else {
+        { const base = C.globalAlpha; C.save(); for (const p of this.fw){ if (!p.fr) continue; C.globalAlpha = Math.max(0, p.life) * base; C.fillStyle = p.col; C.beginPath(); C.arc(p.x, p.y, 3.6, 0, 7); C.fill(); } C.restore(); }
+        const gy = H - 70;
+        C.strokeStyle = 'rgba(217,188,140,.5)'; C.lineWidth = 3; C.setLineDash([36, 30]); C.lineDashOffset = t * 300; C.beginPath(); C.moveTo(0, gy + 40); C.lineTo(W, gy + 40); C.stroke(); C.setLineDash([]);
+        const hx = t < 1.4 ? -150 + (W * .46 + 150) * (t / 1.4) : W * .46 - (t - 1.4) * 60;
+        const sx = t < 1.4 ? W * .46 + 90 : W * .46 + 90 + (W * .6) * ((t - 1.4) / 1.5);
+        const hop = a => Math.abs(Math.sin(t * 16 + a)) * 14;
+        emoji('🐎', hx, gy - hop(0), 120, 0, true);
+        emoji('🐑', sx, gy - hop(1), 110, 0, true);
+        emoji('🧧', t < 1.4 ? hx + 60 : sx + 50, gy - 60 - hop(2), 44, Math.sin(t * 10) * .3);
+        const bubble = (x, y, s) => { C.save(); C.font = 'bold 26px "Microsoft JhengHei",sans-serif'; const w = C.measureText(s).width + 28; C.fillStyle = 'rgba(246,241,234,.95)'; C.beginPath(); C.roundRect(x - w / 2, y - 26, w, 46, 14); C.fill(); C.restore(); txt(s, x, y - 3, 26, '#4a3a3a'); };
+        if (t > 1.0 && t < 2.0) bubble(hx, gy - 110, '交給你了！');
+        if (t > 1.5) bubble(Math.min(sx, W - 120), gy - 110, '羊羊得意～');
+        for (const f of this.fu) if (f.fr){
+          C.save(); C.translate(f.x, f.y); C.rotate(Math.PI / 4 + f.r * .3); C.fillStyle = '#c9434a'; C.strokeStyle = '#e8c27a'; C.lineWidth = 3;
+          C.fillRect(-f.s / 2, -f.s / 2, f.s, f.s); C.strokeRect(-f.s / 2, -f.s / 2, f.s, f.s); C.restore();
+          txt('福', f.x, f.y, f.s * .62, '#f6d58e');
+        }
+      }
+    }},
+  // ===================== 新款（元素精簡） =====================
+  spot: {group: 'new', name: '天選之人', title: '誰是天選之人', init(){}, draw(t, front){
+      const x = W / 2 + Math.sin(t * 1.7) * W * .36, y = H * .55 + Math.sin(t * 2.3 + 1) * H * .26, r = Math.min(W, H) * .2;
+      if (!front){
+        // 天花板打下來的光束
+        C.save(); const g = C.createLinearGradient(W / 2, 0, x, y); g.addColorStop(0, 'rgba(255,240,200,.35)'); g.addColorStop(1, 'rgba(255,240,200,.05)');
+        C.fillStyle = g; C.beginPath(); C.moveTo(W / 2 - 30, 0); C.lineTo(W / 2 + 30, 0); C.lineTo(x + r, y); C.lineTo(x - r, y); C.closePath(); C.fill(); C.restore();
+        return;
+      }
+      C.fillStyle = 'rgba(8,9,12,.8)'; C.fillRect(0, 0, W, H);
+      C.save(); C.globalCompositeOperation = 'destination-out';
+      const h = C.createRadialGradient(x, y, r * .7, x, y, r); h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+      C.fillStyle = h; C.beginPath(); C.arc(x, y, r, 0, 7); C.fill(); C.restore();
+      C.strokeStyle = 'rgba(255,236,190,.55)'; C.lineWidth = 3; C.beginPath(); C.arc(x, y, r * .86, 0, 7); C.stroke();
+      txt('誰是今晚的天選之人…？', W / 2, H * .14, Math.min(54, W * .034), '#f6e7c4', {glow: '#ffe2a0', blur: 24});
+    }},
+  heart: {group: 'new', name: '心跳加速', title: '心跳加速中', init(){}, draw(t, front){
+      const beats = τ => 1.5 * τ + .38 * τ * τ;            // 心跳越來越快：約 90 → 180 bpm
+      const beat = beats(t) % 1, pulse = Math.max(0, 1 - beat * 4);
+      if (!front){
+        C.save(); C.globalAlpha *= .16 + pulse * .2; emoji('❤️', W / 2, H * .55, Math.min(W, H) * (.55 + pulse * .06)); C.restore();
+        const v = C.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.hypot(W, H) * .6);
+        v.addColorStop(0, 'rgba(224,82,90,0)'); v.addColorStop(1, `rgba(224,82,90,${.15 + pulse * .35})`); C.fillStyle = v; C.fillRect(0, 0, W, H);
+        return;
+      }
+      // 心電圖：最新的波形在右端，往左捲動
+      const wave = p => p < .05 ? Math.sin(p / .05 * Math.PI) * .12 : p < .1 ? 0 : p < .12 ? -(p - .1) / .02 * .18
+        : p < .15 ? -.18 + (p - .12) / .03 * 1.18 : p < .18 ? 1 - (p - .15) / .03 * 1.3 : p < .2 ? -.3 + (p - .18) / .02 * .3
+        : p > .3 && p < .42 ? Math.sin((p - .3) / .12 * Math.PI) * .22 : 0;
+      const baseY = H * .58, amp = H * .22, speed = W / 2.2;
+      C.save(); C.strokeStyle = '#ff7b84'; C.lineWidth = 4; C.shadowColor = '#ff5a66'; C.shadowBlur = 18; C.lineJoin = 'round'; C.beginPath();
+      let started = false;
+      for (let x = 0; x <= W; x += 3){ const τ = t - (W - x) / speed; if (τ < 0) continue; const y = baseY - amp * wave(beats(τ) % 1); started ? C.lineTo(x, y) : (C.moveTo(x, y), started = true); }
+      C.stroke(); C.restore();
+      const bpm = Math.round((1.5 + .76 * t) * 60);
+      const top = (document.querySelector('header')?.getBoundingClientRect().bottom || 60) + 12;
+      C.save(); C.fillStyle = 'rgba(10,12,16,.72)'; C.beginPath(); C.roundRect(20, top, 300, 64, 14); C.fill(); C.restore();
+      emoji('❤️', 52, top + 32, 30 * (1 + pulse * .25));
+      txt(`${bpm} bpm`, 80, top + 33, 30, '#ffb3b8', {align: 'left', font: 'Consolas,monospace'});
+      txt('心跳加速中', 300, top + 33, 16, '#c9c3ba', {align: 'right', weight: 'normal'});
+    }},
+  slot: {group: 'new', name: '拉霸 777', title: '777 拉霸', init(){
+      this.sym = ['7', '🍒', '🔔', '💰', '🐴', '⭐'];
+      this.stop = [1.3, 1.75, 2.2];
+    }, draw(t, front){
+      if (!front){ glow(W / 2, H * .55, Math.min(W, H) * .7, '255,210,110', .22 + Math.sin(t * 10) * .05); return; }
+      const pw = Math.min(840, W * .6), ph = Math.min(280, H * .32), cx = W / 2, cy = H * .55, rw = (pw - 80) / 3, sh = ph - 70;
+      C.save(); C.fillStyle = 'rgba(30,24,28,.92)'; C.strokeStyle = '#d9bc8c'; C.lineWidth = 5; C.beginPath(); C.roundRect(cx - pw / 2, cy - ph / 2, pw, ph, 26); C.fill(); C.stroke(); C.restore();
+      for (let i = 0; i < 3; i++){
+        const x0 = cx - pw / 2 + 40 + i * rw, y0 = cy - sh / 2, done = t >= this.stop[i];
+        C.save(); C.fillStyle = '#f6f1ea'; C.beginPath(); C.roundRect(x0 + 6, y0, rw - 12, sh, 14); C.fill(); C.clip();
+        const off = done ? 0 : (t * 14 + i * .37) % this.sym.length;
+        for (let k = -1; k <= 1; k++){
+          const idx = done ? 0 : (Math.floor(off) + k + this.sym.length * 3) % this.sym.length, dy = done ? k * sh * .8 : (k - (off % 1)) * sh * .8;
+          const s = this.sym[idx], y = cy + dy;
+          if (s === '7') txt('7', x0 + rw / 2, y, sh * .78, '#d9474f', {stroke: '#7a1f24', lw: 6, font: 'Impact,"Arial Black",sans-serif'});
+          else emoji(s, x0 + rw / 2, y, sh * .55);
+        }
+        C.restore();
+      }
+      if (t >= this.stop[2]){ C.save(); C.globalAlpha *= .6 + .4 * Math.sin(t * 16); txt('JACKPOT!', cx, cy - ph / 2 - 40, Math.min(72, W * .05), '#ffd36e', {stroke: 'rgba(60,30,10,.85)', glow: '#ffd36e', blur: 30, font: 'Impact,"Arial Black",sans-serif'}); C.restore(); }
+      else txt('🎰 拉霸中…', cx, cy - ph / 2 - 34, 30, '#f2e6cf', {stroke: 'rgba(0,0,0,.6)'});
+    }},
+  koi: {group: 'new', name: '錦鯉附身', title: '轉發錦鯉・好運上身', init(){ this.rp = []; this.next = 0; },
+    update(dt, t){
+      if (t > this.next){ this.next = t + .35; this.rp.push({x: rnd(.1, .9) * W, y: rnd(.2, .9) * H, r: 0}); }
+      for (const r of this.rp) r.r += dt * 140; this.rp = this.rp.filter(r => r.r < 260);
+    }, draw(t, front){
+      const koi = (a, color, spot) => {
+        const x = W / 2 + Math.cos(a) * W * .36, y = H * .56 + Math.sin(a) * H * .3, ang = a + Math.PI / 2, L = Math.min(W, H) * .2, wag = Math.sin(t * 14) * .35;
+        C.save(); C.translate(x, y); C.rotate(ang);
+        C.fillStyle = color; C.beginPath(); C.moveTo(-L * .5, 0); C.lineTo(-L * .85, -L * .2 + wag * L * .3); C.lineTo(-L * .85, L * .2 + wag * L * .3); C.closePath(); C.fill();   // 尾巴
+        C.beginPath(); C.ellipse(0, 0, L * .55, L * .2, 0, 0, 7); C.fill();                                                                                             // 身體
+        C.fillStyle = spot; C.beginPath(); C.ellipse(L * .1, -L * .03, L * .18, L * .1, .3, 0, 7); C.fill(); C.beginPath(); C.ellipse(-L * .25, L * .04, L * .12, L * .07, -.2, 0, 7); C.fill();
+        C.fillStyle = color; C.beginPath(); C.ellipse(0, -L * .2, L * .14, L * .07, -.5, 0, 7); C.fill(); C.beginPath(); C.ellipse(0, L * .2, L * .14, L * .07, .5, 0, 7); C.fill();   // 鰭
+        C.fillStyle = '#222'; C.beginPath(); C.arc(L * .42, -L * .07, L * .025, 0, 7); C.fill(); C.beginPath(); C.arc(L * .42, L * .07, L * .025, 0, 7); C.fill();
+        C.restore();
+      };
+      if (!front){
+        glow(W / 2, H * .56, Math.max(W, H) * .55, '147,189,182', .2);
+        C.save(); for (const r of this.rp){ C.strokeStyle = `rgba(200,235,228,${(1 - r.r / 260) * .5})`; C.lineWidth = 2; C.beginPath(); C.ellipse(r.x, r.y, r.r * 1.4, r.r * .6, 0, 0, 7); C.stroke(); } C.restore();
+        C.save(); C.globalAlpha *= .14; txt('轉發錦鯉・好運上身', W / 2, H * .55, Math.min(W / 8, H / 4.5), '#f0b48a'); C.restore();
+        koi(t * 1.6 + Math.PI, '#f2f0ec', '#e2683e');
+      } else koi(t * 1.6, '#e8784a', '#f6f1ea');
+    }},
+  hongbao: {group: 'new', name: '大紅包開箱', title: '大紅包開箱', init(){ this.coins = []; this.burst = false; },
+    update(dt, t){
+      if (!this.burst && t > 1.85){ this.burst = true; for (let i = 0; i < 40; i++){ const a = rnd(-Math.PI * .95, -Math.PI * .05), sp = rnd(300, 700); this.coins.push({x: W / 2, y: H * .55, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(0, 6), ch: pick(['🪙', '🪙', '💰', '✨'])}); } }
+      for (const c of this.coins){ c.vy += 700 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += dt * 6; }
+    }, draw(t, front){
+      const open = t > 1.85, cx = W / 2, cy = H * .6, w = Math.min(290, W * .2), h = w * 1.28;
+      if (!front){ C.save(); C.translate(cx, cy); C.rotate(t * .5); for (let i = 0; i < 16; i++){ C.rotate(Math.PI / 8); C.fillStyle = `rgba(255,210,110,${open ? .2 : .08})`; C.beginPath(); C.moveTo(0, 0); C.lineTo(Math.hypot(W, H), -80); C.lineTo(Math.hypot(W, H), 80); C.closePath(); C.fill(); } C.restore(); return; }
+      const shake = open ? 0 : Math.sin(t * 34) * .05 * Math.min(1, t / 1.2);
+      C.save(); C.translate(cx, cy); C.rotate(shake);
+      C.fillStyle = '#c9434a'; C.strokeStyle = '#e8c27a'; C.lineWidth = 5; C.beginPath(); C.roundRect(-w / 2, -h / 2, w, h, 18); C.fill(); C.stroke();
+      // 封口：開箱後往上翻
+      C.save(); C.translate(0, -h / 2); C.scale(1, open ? -1 : 1);
+      C.fillStyle = '#b8363d'; C.beginPath(); C.moveTo(-w / 2, 0); C.lineTo(w / 2, 0); C.lineTo(0, h * .32); C.closePath(); C.fill(); C.stroke(); C.restore();
+      C.fillStyle = '#e8c27a'; C.beginPath(); C.arc(0, h * .02, w * .2, 0, 7); C.fill();
+      txt('福', 0, h * .02, w * .24, '#b8363d');
+      C.restore();
+      for (const c of this.coins) emoji(c.ch, c.x, c.y, 46, c.r);
+      txt(open ? '大吉！' : '開箱中…', cx, cy - h / 2 - (open ? h * .32 + 48 : 44), open ? Math.min(80, W * .055) : 32, open ? '#ffd36e' : '#f2e6cf', {stroke: 'rgba(60,20,20,.8)', glow: open ? '#ffd36e' : undefined, blur: 30});
+    }},
+  count: {group: 'new', name: '倒數', title: '倒數 3・2・1', init(){}, draw(t, front){
+      const step = Math.floor(t / .8), p = (t % .8) / .8, labels = ['3', '2', '1', '開！'], cols = ['#d4a5a5', '#d9bc8c', '#93bdb6', '#ffd36e'];
+      const k = Math.min(step, 3), col = cols[k];
+      if (!front){
+        glow(W / 2, H * .55, Math.min(W, H) * .7, '255,230,180', .12 + (1 - p) * .18);
+        C.save(); C.strokeStyle = col; C.globalAlpha *= (1 - p) * .8; C.lineWidth = 6; C.beginPath(); C.arc(W / 2, H * .55, Math.min(W, H) * (.15 + p * .45), 0, 7); C.stroke(); C.restore();
+        return;
+      }
+      const size = Math.min(W, H) * (k === 3 ? .3 : .5) * (1.25 - p * .25);
+      C.save(); C.globalAlpha *= k === 3 ? 1 : 1 - p * .55;
+      txt(labels[k], W / 2, H * .55, size, col, {stroke: 'rgba(20,20,26,.85)', lw: size * .05, glow: col, blur: 40, font: k === 3 ? '"Microsoft JhengHei",sans-serif' : 'Impact,"Arial Black",sans-serif'});
+      C.restore();
+    }}
+
+};
+// 有梗系列用的文字
+const DANMAKU = ['抽我抽我🙋','主管先別抽😂','老闆大氣！','+1','666666','求中一馬當先🐴','我今天有洗手🙏','年終加碼！加碼！','這桌還沒中過😭','前面的讓一下','業務部衝啊','我的錢錢💰','中了請喝飲料🧋','手氣好到爆','再抽一次！','說好的大獎呢','笑死','好運旺旺來','尾牙不中獎＝白來','主持人辛苦了👏','喔喔喔喔喔','今年一定中','下一個就是我','福委會讚讚👍','簾上有名！','哈哈獎我先預約'];
+const TICKER = '慶豐富 尾牙指數 ▲9.99%　｜　好運股 漲停鎖死　｜　加碼概念股 爆量上攻　｜　哈哈獎 ETF 穩定配息　｜　年終一路長紅 🧧　｜　';
+const AI_LINES = ['> 載入同仁好運資料庫…', '> 分析：年資、桌次、今日穿搭', '> 偵測到「很想中獎」的眼神 ×481', '> 計算今晚手氣指數…', '> 模型信心：99.9%', '> 正在說服老闆加碼…', '> 結論：下一位就是你 😎'];
+const ORDER_KEEP = ['tech', 'curtain', 'ai', 'relay'];
+const ORDER_NEW = ['spot', 'heart', 'slot', 'koi', 'hongbao', 'count'];
+const ORDER = ORDER_KEEP.concat(ORDER_NEW);
+const LABEL = {tech: '💻 科技', curtain: '🪟 拉開好運簾', ai: '🤖 AI 99%', relay: '🐎 馬年交棒',
+  spot: '🔦 天選之人', heart: '💓 心跳加速', slot: '🎰 拉霸 777', koi: '🐟 錦鯉附身', hongbao: '🧧 大紅包開箱', count: '⏱️ 倒數 3・2・1'};
+  function run(key){
+    const st = STYLES[key]; if (!st) return;
+    resize(); st.init(); document.body.classList.add('fxbg-on');
+    const t0 = performance.now(); let last = t0;
+    cancelAnimationFrame(raf);
+    (function frame(now){
+      const t = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000), ms = now - t0; last = now;
+      const envB = Math.min(1, ms / 300) * (ms > DRAW_MS ? Math.max(0, 1 - (ms - DRAW_MS) / FADE_MS) : 1);
+      const envF = st.ownFront ? Math.min(1, ms / 150) * (ms > DRAW_MS ? Math.max(0, 1 - (ms - DRAW_MS) / FADE_MS) : 1)
+        : Math.min(1, ms / 300) * Math.max(0, Math.min(1, (DRAW_MS - 300 - ms) / 400)) * .9;
+      st.update && st.update(dt, t);
+      for (const [c, e, front] of [[ctxB, envB, false], [ctxF, envF, true]]){
+        C = c; c.clearRect(0, 0, W, H);
+        if (e > 0){ c.save(); c.globalAlpha = e; st.draw(t, front); c.restore(); }
+      }
+      if (ms < DRAW_MS + FADE_MS) raf = requestAnimationFrame(frame);
+      else { ctxB.clearRect(0, 0, W, H); ctxF.clearRect(0, 0, W, H); document.body.classList.remove('fxbg-on'); }
+    })(t0);
+  }
+  // 依後台設定挑款：指定款式／全部隨機／隨機新款（不連續兩次同一款）
+  let lastKey = null;
+  function pickKey(sel){
+    let k = sel;
+    if (sel === 'random' || sel === 'random-new'){ const c = (sel === 'random-new' ? ORDER_NEW : ORDER).filter(x => x !== lastKey); k = pick(c); }
+    if (!ORDER.includes(k)) k = 'tech';
+    lastKey = k; return k;
+  }
+  return {run, pickKey, LABEL, ORDER_KEEP, ORDER_NEW};
+})();
+
+// ===== 背景音樂：Web Audio 即時合成（原創旋律、無外部音檔、無版權問題） =====
+const Music = (() => {
+  let ctx, master, rev, noiseBuf, ana, sess = null, timer = null;
+  const M = n => 440 * Math.pow(2, (n - 69) / 12), ksCache = {}, rr = Math.random;
+  function init(){
+    if (ctx){ if (ctx.state === 'suspended') ctx.resume(); return; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = .75; master.connect(comp);
+    ana = ctx.createAnalyser(); ana.fftSize = 1024; master.connect(ana);
+    rev = ctx.createConvolver(); const len = ctx.sampleRate * 3, ib = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++){ const d = ib.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (rr() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    rev.buffer = ib; const rg = ctx.createGain(); rg.gain.value = .5; rev.connect(rg); rg.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = rr() * 2 - 1;
+  }
+  function bus(vol, wet){ const g = ctx.createGain(), s = ctx.createGain(); g.gain.value = vol; s.gain.value = wet; g.connect(master); g.connect(s); s.connect(rev); return {g, s}; }
+  function outGain(out, t, o, defA){
+    const g = ctx.createGain(), a = o.a ?? defA, v = o.v ?? .1; let end;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a);
+    if (o.dec){ g.gain.setTargetAtTime(0, t + a, o.dec); end = t + a + o.dec * 7; }
+    else { const h = t + Math.max(a, o.dur || 0), r = o.r ?? .3; g.gain.setValueAtTime(v, h); g.gain.linearRampToValueAtTime(0, h + r); end = h + r; }
+    if (o.pan){ const p = ctx.createStereoPanner(); p.pan.value = o.pan; g.connect(p); p.connect(out); } else g.connect(out);
+    return {g, end};
+  }
+  function filt(input, t, o, dur){
+    const fl = ctx.createBiquadFilter(); fl.type = o.ft || 'lowpass'; fl.frequency.setValueAtTime(o.lp, t);
+    if (o.lp2) fl.frequency.exponentialRampToValueAtTime(o.lp2, t + (o.lpT || dur || .5)); fl.Q.value = o.q ?? .7; fl.connect(input); return fl;
+  }
+  // 基本音色
+  function tone(out, f, t, dur, o = {}){
+    o.dur = dur; const {g, end} = outGain(out, t, o, .005); let input = g;
+    if (o.lp) input = filt(input, t, o, dur);
+    if (o.trem){ const am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(); am.gain.value = .6; lfo.frequency.value = o.trem; lg.gain.value = .4;
+      lfo.connect(lg); lg.connect(am.gain); am.connect(input); input = am; lfo.start(t); lfo.stop(end + .05); }
+    for (const d of (o.det ? [-o.det, o.det] : [0])){
+      const os = ctx.createOscillator(); os.type = o.type || 'sine'; os.frequency.setValueAtTime(f, t);
+      if (o.glide) os.frequency.exponentialRampToValueAtTime(o.glide, t + (o.glideT || dur || .2)); os.detune.value = d; os.connect(input); os.start(t); os.stop(end + .05);
+    }
+  }
+  function noise(out, t, o = {}){
+    const {g, end} = outGain(out, t, o, .002);
+    const fl = ctx.createBiquadFilter(); fl.type = o.ft || 'highpass'; fl.frequency.setValueAtTime(o.f || 6000, t);
+    if (o.f2) fl.frequency.exponentialRampToValueAtTime(o.f2, t + (o.dur || .5)); fl.Q.value = o.q ?? 1; fl.connect(g);
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true; src.connect(fl); src.start(t, rr() * 1.5); src.stop(end + .05);
+  }
+  const kick = (out, t, v, f0, f1, dec) => tone(out, f0, t, 0, {v, dec, a: .002, glide: f1, glideT: .12});
+  function bell(out, f, t, v, dec, pan){ tone(out, f, t, 0, {v, dec, pan}); tone(out, f * 2, t, 0, {v: v * .35, dec: dec * .5, pan}); tone(out, f * 4.01, t, 0, {v: v * .12, dec: dec * .25, pan}); }
+  function pluck(out, f, t, v, pan){
+    const k = Math.round(f * 10); let b = ksCache[k];
+    if (!b){ const sr = ctx.sampleRate, len = Math.floor(sr * 2.2), N = Math.max(2, Math.round(sr / f)); b = ctx.createBuffer(1, len, sr); const d = b.getChannelData(0);
+      for (let i = 0; i < N; i++) d[i] = rr() * 2 - 1;
+      for (let i = N; i < len; i++) d[i] = .5 * (d[i - N] + d[i - N + 1 < i ? i - N + 1 : i - N]) * .996; ksCache[k] = b; }
+    const src = ctx.createBufferSource(), g = ctx.createGain(), fl = ctx.createBiquadFilter(); src.buffer = b; fl.type = 'lowpass'; fl.frequency.value = 3200; g.gain.value = v;
+    src.connect(fl); fl.connect(g); if (pan){ const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(out); } else g.connect(out); src.start(t); src.stop(t + 2.2);
+  }
+  function gong(out, f, t, v){ [[1, 1], [1.48, .6], [2.03, .45], [2.6, .3], [3.3, .2], [4.1, .12]].forEach(([p, w]) => tone(out, f * p, t, 0, {v: v * w, a: .04, dec: 1.4 / Math.sqrt(p)})); noise(out, t, {ft: 'lowpass', f: 400, v: v * .3, dec: .4}); }
+  const pad = (out, notes, t, dur, v, lp) => notes.forEach(n => tone(out, M(n), t, dur, {type: 'sawtooth', det: 7, v, a: dur * .35, r: 1.2, lp}));
+  const riser = (out, t, d) => noise(out, t, {ft: 'bandpass', f: 250, f2: 5000, dur: d, q: 1.5, a: d, v: .1, r: .05});
+
+  // 五款曲風：step 每 16 分音符呼叫一次；I = 緊張度 0~1（待機 .3、抽獎中升到 1）；sting = 揭曉瞬間的收尾
+  const TR = {
+    crystal: {name: '🔮 水晶占卜', desc: '音樂盒琶音＋迷霧和弦，最夢幻', bpm: I => 70 + 16 * I, vol: .8, wet: .55,
+      chords: [[57, 60, 64, 71], [53, 57, 60, 64], [50, 53, 57, 64], [52, 57, 59, 62]],
+      step(i, t, I, s, o){
+        const bar = Math.floor(i / 16) % 4, st = i % 16, ch = this.chords[bar], bd = s.sx * 16, fast = I > .62;
+        if (st === 0){ pad(o, ch, t, bd, .018 + .014 * I, 700 + 1600 * I); tone(o, M(ch[0] - 24), t, bd, {v: .16, a: .4, r: 1}); }
+        const arp = [...ch.map(n => n + 12), ch[1] + 24], seq = [0, 1, 2, 3, 4, 3, 2, 1];
+        if (st % 2 === 0 || fast) bell(o, M(arp[seq[(fast ? st : st >> 1) % 8]]), t, .05 + .07 * I, .5, st % 4 < 2 ? -.4 : .4);
+        if (I > .8 && rr() < .3) bell(o, M(arp[Math.floor(rr() * 5)] + 12), t, .03, .3, rr() - .5);
+      },
+      sting(o, t){ [69, 73, 76, 81, 85, 88].forEach((n, k) => bell(o, M(n), t + k * .035, .12, 1.4, k % 2 ? .5 : -.5)); pad(o, [45, 57, 61, 64, 69], t, 1.6, .03, 2400); noise(o, t, {f: 7000, v: .05, dec: .8}); }
+    },
+    detective: {name: '🕵️ 黑貓偵探', desc: '撥弦低音＋顫音鐵琴，懸疑爵士', bpm: I => 88 + 14 * I, vol: .85, wet: .35,
+      line: [45, 45, 48, 50, 51, 50, 48, 47, 45, 45, 48, 50, 51, 52, 55, 56],
+      step(i, t, I, s, o){
+        const bar = Math.floor(i / 16), st = i % 16;
+        if (st % 2 === 0) tone(o, M(this.line[(bar % 2) * 8 + st / 2]), t, 0, {type: 'triangle', v: .32, dec: .14, lp: 900});
+        if (st % 4 === 2) noise(o, t, {f: 7000, v: .045, dec: .03, pan: .3});
+        if (I > .45 && st % 2 === 1) noise(o, t, {f: 8000, v: .02, dec: .02, pan: -.3});
+        if (I > .25 && (st === 4 || st === 12)) noise(o, t, {ft: 'bandpass', f: 1900, q: 3, v: .16, dec: .04});
+        if (st === 0 && bar % 2 === 0) [57, 60, 64, 67, 71].forEach(n => tone(o, M(n), t, 0, {v: .028, dec: 1.1, trem: 5}));
+        if (st === 8 && bar % 2 === 1) [56, 59, 62, 65].forEach(n => tone(o, M(n), t, 0, {v: .028, dec: .9, trem: 5}));
+        if (I > .7 && st % 4 === 0) kick(o, t, .35, 100, 45, .15);
+      },
+      sting(o, t){ [45, 57, 61, 64, 69].forEach(n => tone(o, M(n), t, .5, {type: 'sawtooth', det: 6, v: .05, a: .02, r: .9, lp: 600, lp2: 3200, lpT: .15}));
+        noise(o, t, {f: 5000, v: .08, dec: .9}); [69, 73, 76, 81].forEach((n, k) => tone(o, M(n), t + .1 + k * .06, 0, {v: .05, dec: 1.2, trem: 5})); kick(o, t, .6, 90, 40, .3); }
+    },
+    pulse: {name: '🥁 暗夜鼓動', desc: '心跳低鼓＋時鐘滴答，越抽越快', bpm: I => 56 + 74 * I, vol: .6, wet: .3,
+      step(i, t, I, s, o){
+        const st = i % 16, bd = s.sx * 16;
+        if (st % 4 === 0) kick(o, t, .9, 85, 38, .2);
+        if (st % 4 === 1) kick(o, t, .5, 75, 36, .15);
+        if (st % 4 === 2) noise(o, t, {ft: 'bandpass', f: st % 8 === 2 ? 3200 : 2400, q: 9, v: .1, dec: .015});
+        if (st === 0){ tone(o, M(33), t, bd, {type: 'sawtooth', v: .05, a: .3, r: .5, lp: 160 + 500 * I}); tone(o, M(40), t, bd, {type: 'sawtooth', v: .035, a: .3, r: .5, lp: 160 + 500 * I}); }
+        if (I > .45 && st === 0) [81, 82].forEach(n => tone(o, M(n), t, bd, {v: .012 + .03 * (I - .45), a: .2, r: .3, trem: 7}));
+      },
+      sting(o, t){ kick(o, t, 1, 60, 28, .9); gong(o, M(40), t, .25); [45, 57, 61, 64, 69].forEach(n => tone(o, M(n), t, 1.2, {type: 'sawtooth', det: 8, v: .04, a: .03, r: 1, lp: 2600})); noise(o, t, {f: 4500, v: .09, dec: 1}); }
+    },
+    star: {name: '🌌 星際訊號', desc: '電子琶音＋聲納訊號，科技感', bpm: I => 104 + 16 * I, vol: .8, wet: .45,
+      seq: [57, 64, 60, 65, 57, 64, 67, 65, 57, 64, 60, 65, 69, 67, 65, 64],
+      step(i, t, I, s, o){
+        const st = i % 16, bar = Math.floor(i / 16), bd = s.sx * 16;
+        if (st % 2 === 0 || I > .35) tone(o, M(this.seq[st]), t, 0, {type: 'square', v: .045, dec: .09, lp: 500 + 2800 * I, q: 6, pan: st % 2 ? .35 : -.35});
+        if (st === 0) tone(o, M(33), t, bd, {v: .2, a: .3, r: .6});
+        if (st === 0 && bar % 2 === 0) tone(o, 1568, t, 0, {v: .05, dec: .9, glide: 1480, glideT: 1});
+        if (rr() < .1 + .25 * I) tone(o, M(84 + [0, 3, 5, 7, 10][Math.floor(rr() * 5)]), t, 0, {v: .02, dec: .03, pan: rr() * 1.6 - .8});
+        if (I > .55 && st % 4 === 0) kick(o, t, .5, 120, 45, .16);
+        if (I > .75 && st % 2 === 1) noise(o, t, {f: 9000, v: .025, dec: .02});
+      },
+      sting(o, t){ tone(o, 180, t - .35, .4, {type: 'sawtooth', v: .05, a: .3, r: .05, glide: 1800, glideT: .4, lp: 3000});
+        [57, 64, 69, 73, 76].forEach(n => tone(o, M(n), t, 1.3, {type: 'square', det: 10, v: .025, a: .01, r: 1, lp: 4000, lp2: 900, lpT: 1.3}));
+        kick(o, t, .9, 70, 30, .6); noise(o, t, {f: 6000, v: .06, dec: .7}); tone(o, 1760, t + .15, 0, {v: .05, dec: 1.2}); }
+    },
+    east: {name: '🏮 東方祕境', desc: '古箏五聲音階＋鑼鼓，配馬年', bpm: I => 72 + 18 * I, vol: .85, wet: .5,
+      pent: [57, 60, 62, 64, 67, 69, 72, 74, 76], phrase: [4, 3, 1, 0, -1, 2, 3, -1, 5, 4, 3, 1, 2, -1, 0, -1],
+      step(i, t, I, s, o){
+        const st = i % 16, bar = Math.floor(i / 16), bd = s.sx * 16;
+        if (st % 2 === 0){ const k = this.phrase[(bar % 2) * 8 + st / 2]; if (k >= 0) pluck(o, M(this.pent[k]), t, .28, -.2); }
+        if (I > .6 && st % 2 === 1 && rr() < .5) pluck(o, M(this.pent[Math.floor(rr() * 9)] + 12), t, .12, .4);
+        if (st === 0){ tone(o, M(45), t, bd, {v: .06, a: .6, r: .8}); tone(o, M(52), t, bd, {v: .045, a: .6, r: .8}); kick(o, t, .55, 80, 50, .3); }
+        if (st === 10) kick(o, t, .35, 85, 52, .25);
+        if (I > .4 && (st === 6 || st === 14)) tone(o, 880, t, 0, {v: .1, dec: .035});
+        if (I > .75 && st % 2 === 1) tone(o, 1320, t, 0, {v: .04, dec: .025});
+        if (st === 0 && bar % 4 === 0) gong(o, M(40), t, .1);
+      },
+      sting(o, t){ gong(o, M(33), t, .32); [57, 61, 64, 66, 69, 73, 76, 78, 81].forEach((n, k) => pluck(o, M(n), t - .3 + k * .035, .22, k / 9 - .5));
+        [57, 64, 69, 73].forEach(n => pluck(o, M(n), t + .05, .25, 0)); kick(o, t, .8, 70, 40, .5); }
+    }
+  };
+
+  const curI = (s, t) => { const {t0, d, a, b} = s.I; if (d <= 0 || t >= t0 + d) return b; if (t < t0) return a; return a + (b - a) * (t - t0) / d; };
+  function tick(){ const s = sess; if (!s) return;
+    while (s.next < ctx.currentTime + .15){ const I = curI(s, s.next); s.sx = 60 / s.tr.bpm(I) / 4; s.tr.step(s.i, s.next, I, s, s.b.g); s.next += s.sx; s.i++; } }
+  function stop(fade = .5){
+    const s = sess; if (!s) return; sess = null; clearInterval(timer); timer = null; clearTimeout(s.after);
+    const t = ctx.currentTime, g = s.b.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + fade);
+    setTimeout(() => { s.b.g.disconnect(); s.b.s.disconnect(); }, fade * 1000 + 2500);
+  }
+  function start(key, transient){
+    init(); stop(.3); const tr = TR[key], b = bus(0, tr.wet); b.g.gain.setTargetAtTime(tr.vol, ctx.currentTime, .15);
+    sess = {key, tr, b, i: 0, next: ctx.currentTime + .06, I: {t0: 0, d: 0, a: .3, b: .3}, transient}; timer = setInterval(tick, 25); tick();
+  }
+  // 抽獎：緊張度 3 秒內升到最高＋上升音效，揭曉瞬間收尾；試聽中→回到待機，未試聽→收尾後停止
+  function draw(key, ms){
+    if (!TR[key]) return; init();
+    if (!sess || sess.key !== key) start(key, true);
+    const s = sess, t = ctx.currentTime, d = ms / 1000, vol = s.tr.vol, g = s.b.g.gain;
+    s.I = {t0: t, d, a: Math.max(.4, curI(s, t)), b: 1};
+    riser(s.b.g, t, d);
+    const sb = bus(.95, s.tr.wet); s.tr.sting(sb.g, t + d); setTimeout(() => { sb.g.disconnect(); sb.s.disconnect(); }, ms + 6000);
+    g.cancelScheduledValues(t); g.setValueAtTime(vol, t); g.setValueAtTime(vol, t + d); g.linearRampToValueAtTime(vol * .15, t + d + .06);
+    clearTimeout(s.after);
+    s.after = setTimeout(() => { if (sess !== s) return; if (s.transient) return stop(1.2);
+      const n = ctx.currentTime; s.I = {t0: n, d: 2, a: .3, b: .3}; g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.linearRampToValueAtTime(vol, n + 2.5); }, ms + 1200);
+  }
+  function level(){ if (!ana) return 0; const a = new Float32Array(ana.fftSize); ana.getFloatTimeDomainData(a); return Math.sqrt(a.reduce((x, y) => x + y * y, 0) / a.length); }
+  return {TR, start, stop, draw, level, playing: () => !!(sess && !sess.transient), state: () => ctx ? ctx.state : 'none'};
+})();
+// 背景音樂設定：後台選曲／試聽、舞台氛圍音樂開關
+function bgmSync(){
+  const sel = $('#bgmSel');
+  if (!sel.options.length) sel.innerHTML = Object.keys(Music.TR).map(k => `<option value="${k}">${Music.TR[k].name}</option>`).join('') + '<option value="none">🔇 不配樂</option>';
+  sel.value = Music.TR[S.bgm] ? S.bgm : 'none';
+  $('#bgmDesc').textContent = Music.TR[S.bgm] ? Music.TR[S.bgm].desc : '抽獎時不播放音樂';
+  const p = Music.playing();
+  $('#btnBgmTest').textContent = p ? '⏸ 停止' : '▶ 試聽'; $('#btnBgmTest').classList.toggle('on', p);
+  $('#btnBgm').textContent = p ? '⏸ 停止音樂' : '🎵 氛圍音樂'; $('#btnBgm').classList.toggle('on', p);
+  $('#btnBgm').disabled = !Music.TR[S.bgm];
+}
+function bgmToggle(){ if (Music.playing()) Music.stop(); else if (Music.TR[S.bgm]) Music.start(S.bgm, false); bgmSync(); }
+$('#btnBgm').onclick = e => { bgmToggle(); e.currentTarget.blur(); };
+$('#btnBgmTest').onclick = e => { bgmToggle(); e.currentTarget.blur(); };
+$('#bgmSel').onchange = e => { S.bgm = e.target.value; save(); if (Music.playing()){ if (Music.TR[S.bgm]) Music.start(S.bgm, false); else Music.stop(); } bgmSync(); };
+// 抽獎動畫款式（10 款背景動畫＋隨機）
+function fxSync(){
+  const L = BgFx.LABEL, cur = S.fx.style || 'tech';
+  const chip = (k, l) => `<button class="btn sm fxchip${k === cur ? ' on' : ''}" data-fxk="${k}">${l}</button>`;
+  $('#fxChips').innerHTML = '<span class="grp">隨機</span>' + chip('random', '🎲 全部隨機') + chip('random-new', '✨ 隨機新款')
+    + '<span class="grp">保留</span>' + BgFx.ORDER_KEEP.map(k => chip(k, L[k])).join('')
+    + '<span class="grp">新款</span>' + BgFx.ORDER_NEW.map(k => chip(k, L[k])).join('');
+  $('#fxCur').textContent = '目前：' + (cur === 'random' ? '🎲 全部隨機（10 款輪流）' : cur === 'random-new' ? '✨ 隨機新款（6 款輪流）' : (L[cur] || L.tech));
+}
+$('#fxChips').onclick = e => { const b = e.target.closest('[data-fxk]'); if (!b) return; S.fx.style = b.dataset.fxk; save(); fxSync(); log('抽獎動畫', '改為 ' + b.textContent); };
+$('#btnFxPreview').onclick = e => { e.currentTarget.blur(); if (drawing) return; BgFx.run(BgFx.pickKey(S.fx.style)); Music.draw(S.bgm, DRAW_MS); };
+
+let lastFxId = null, fxTimer = null;
+function playFx(forceId){
+  const list = allFx().filter(f => !S.fx.off.includes(f.id));
+  let fx;
+  if (forceId) fx = allFx().find(f => f.id === forceId);
+  else {
+    if (!S.fx.on || !list.length) return;
+    const cand = list.length > 1 ? list.filter(f => f.id !== lastFxId) : list;   // 避免連續兩次同一種
+    fx = cand[randInt(cand.length)];
+  }
+  if (!fx) return;
+  lastFxId = fx.id;
+  const layer = $('#fxLayer');
+  $('#fxStage').innerHTML = fx.gif ? `<img class="gif" src="${fx.gif.url}" alt="">` : fx.html();
+  if (fx.gif){
+    // 重新產生網址，讓 GIF 每次從頭播放
+    const img = $('#fxStage img'); const u = URL.createObjectURL(fx.gif.blob);
+    img.src = u; setTimeout(() => URL.revokeObjectURL(u), FX_MS + 500);
+  }
+  $('#fxTitle').textContent = fx.title;
+  $('#fxSub').textContent = `${fx.style} · ${fx.sub}`;
+  clearTimeout(fxTimer);
+  layer.classList.remove('out'); layer.classList.add('show');
+  const box = layer.querySelector('.fxbox'); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
+  fxTimer = setTimeout(() => {
+    layer.classList.add('out');
+    fxTimer = setTimeout(() => { layer.classList.remove('show', 'out'); $('#fxStage').innerHTML = ''; }, 300);
+  }, FX_MS - 300);
+}
+
+// ---------- 名單匯入 ----------
+const FIELD_DEFS = [
+  {key: 'unit', label: '單位', hints: ['單位','部門','處別','課別','dept','department','unit']},
+  {key: 'name', label: '姓名', hints: ['姓名','名字','name','員工姓名']},
+  {key: 'empId', label: '員工編號', hints: ['員工編號','員編','工號','職編','編號','id','no']},
+  {key: 'years', label: '年資', hints: ['年資','到職']},
+  {key: 'table', label: '桌次', hints: ['桌次','桌號','桌']},
+  {key: 'nat', label: '籍別（選填）', hints: ['籍別','國籍','本外籍','外籍','身分別','nationality']},
+  {key: 'checkin', label: '報到時間（選填）', hints: ['報到時間','報到']}
+];
+
+$('#fileInput').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
+    handleWorkbook(wb, f.name);
+  } catch(err){ alert('讀取檔案失敗：' + err.message); }
+  e.target.value = '';
+};
+
+function handleWorkbook(wb, fileName){
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, {header: 1, defval: '', raw: false})
+    .filter(r => r.some(c => String(c).trim() !== ''));
+  if (rows.length < 2) return alert('檔案沒有資料列（第一列需為欄位名稱）');
+  const headers = rows[0].map(h => String(h).trim());
+  const map = {}, used = new Set();
+  FIELD_DEFS.forEach(fd => {
+    const exact = fd.label.replace(/（.*）/, '');
+    let idx = headers.findIndex((h, i) => !used.has(i) && h === exact);
+    if (idx < 0) idx = headers.findIndex((h, i) => !used.has(i) && fd.hints.some(k => h.toLowerCase().includes(k.toLowerCase())));
+    map[fd.key] = idx; if (idx >= 0) used.add(idx);
+  });
+  pendingImport = {fileName, headers, rows: rows.slice(1), map};
+  renderMapping();
+}
+
+function renderMapping(){
+  const {headers, map} = pendingImport;
+  $('#mapPanel').style.display = '';
+  $('#mapRow').innerHTML = FIELD_DEFS.map(fd => `<label class="muted">${fd.label}
+    <select class="field" data-key="${fd.key}">
+      <option value="-1">（無）</option>
+      ${headers.map((h, i) => `<option value="${i}" ${map[fd.key] === i ? 'selected' : ''}>${esc(h || '第' + (i+1) + '欄')}</option>`).join('')}
+    </select></label>`).join('');
+  $('#mapRow').querySelectorAll('select').forEach(s => s.onchange = () => { pendingImport.map[s.dataset.key] = +s.value; checkImport(); });
+  checkImport();
+}
+
+const NO_WORDS = ['', '否', 'n', 'no', '0', 'false', '未報到', 'x'];
+function buildImportPeople(){
+  const {rows, map} = pendingImport;
+  const g = (r, k) => map[k] >= 0 ? String(r[map[k]] ?? '').trim() : '';
+  return rows.map(r => {
+    const ck = g(r, 'checkin');
+    const isCk = !NO_WORDS.includes(ck.toLowerCase());
+    const nm = g(r, 'name'), nat = map.nat >= 0 ? parseForeign(g(r, 'nat')) : null;
+    return {unit: g(r, 'unit'), name: nm, empId: g(r, 'empId'), table: g(r, 'table'), foreign: nat === null ? guessForeign(nm) : nat, years: map.years >= 0 ? parseYears(g(r, 'years')) : null,
+      checkin: isCk ? {time: /\d{4}.\d{1,2}.\d{1,2}/.test(ck) ? ck : now(), method: '名單匯入'} : null};
+  });
+}
+
+function checkImport(){
+  const list = buildImportPeople();
+  const msgs = [];
+  if (pendingImport.map.name < 0) msgs.push('<span class="tag bad">必須對應「姓名」欄位</span>');
+  if (pendingImport.map.empId < 0) msgs.push('<span class="tag warn">未對應「員工編號」：將無法使用掃描報到</span>');
+  const noName = list.filter(p => !p.name).length;
+  if (noName) msgs.push(`<span class="tag warn">${noName} 列沒有姓名，將略過</span>`);
+  const noId = list.filter(p => p.name && !p.empId).length;
+  if (noId && pendingImport.map.empId >= 0) msgs.push(`<span class="tag warn">${noId} 人沒有員工編號，只能以姓名手動報到</span>`);
+  const seen = {}, dup = [];
+  list.forEach(p => { if (p.empId){ if (seen[p.empId]) dup.push(p.empId); seen[p.empId] = 1; } });
+  if (dup.length) msgs.push(`<span class="tag bad">員工編號重複 ${dup.length} 筆：${esc([...new Set(dup)].slice(0, 10).join('、'))}${dup.length > 10 ? '…' : ''}（重複者只保留第一筆）</span>`);
+  if (pendingImport.map.years < 0) msgs.push('<span class="tag warn">未對應「年資」欄位：所有人皆不受年資限制</span>');
+  else {
+    const named = list.filter(p => p.name);
+    const under = named.filter(p => p.years != null && p.years < S.minYears).length;
+    const bad = named.filter(p => p.years == null);
+    msgs.push(`<span class="tag haha">年資未滿 ${S.minYears} 年 ${under} 人：可報到、不可抽獎，報到後顯示「${HAHA}」</span>`);
+    if (bad.length) msgs.push(`<span class="tag bad">${bad.length} 人年資空白或無法判讀（視為不符抽獎資格）：${esc(bad.slice(0, 8).map(p => p.name).join('、'))}${bad.length > 8 ? '…' : ''}</span>`);
+  }
+  { const named = list.filter(p => p.name), fN = named.filter(p => p.foreign);
+    msgs.push(pendingImport.map.nat >= 0 ? `<span class="tag info">籍別：台籍 ${named.length - fN.length} 人、外籍 ${fN.length} 人（空白者依姓名判斷）</span>`
+      : `<span class="tag warn">未對應「籍別」欄位：依姓名判斷，姓名沒有中文字者視為外籍 ${fN.length} 人${fN.length ? '（' + esc(fN.slice(0, 6).map(p => p.name).join('、')) + (fN.length > 6 ? '…' : '') + '）' : ''}，可匯入後在名單中修改</span>`); }
+  if (pendingImport.map.table < 0) msgs.push('<span class="tag warn">未對應「桌次」欄位：可匯入後於名單中逐筆填寫</span>');
+  else msgs.push(`<span class="tag info">桌次已填 ${list.filter(p => p.name && p.table).length} 人</span>`);
+  const ckN = list.filter(p => p.name && p.checkin).length;
+  if (pendingImport.map.checkin >= 0) msgs.push(`<span class="tag info">報到欄位有值 ${ckN} 人，將直接標記為已報到</span>`);
+  const valid = list.filter(p => p.name).length - dup.length;
+  msgs.unshift(`<span class="tag ok">檔案「${esc(pendingImport.fileName)}」共 ${list.length} 列，可匯入 ${valid} 人</span>`);
+  if (S.winners.length || checkedCount()) msgs.push('<span class="tag bad">⚠ 目前已有報到或得獎紀錄。重新匯入會清空現有名單、報到與得獎紀錄（操作歷程會保留）。建議先匯出 Excel。</span>');
+  $('#checkMsg').innerHTML = msgs.join(' ');
+  $('#btnConfirmImport').disabled = pendingImport.map.name < 0 || valid <= 0;
+}
+
+$('#btnConfirmImport').onclick = () => {
+  if ((S.winners.length || checkedCount()) && !confirm('確定清空目前名單、報到與得獎紀錄，改用新名單嗎？')) return;
+  const seen = new Set(), people = [];
+  for (const p of buildImportPeople()){
+    if (!p.name) continue;
+    if (p.empId){ if (seen.has(p.empId)) continue; seen.add(p.empId); }
+    people.push({id: uid(), ...p});
+  }
+  if (S.winners.length || checkedCount()) log('清空', `重新匯入前清空 ${checkedCount()} 筆報到、${S.winners.length} 筆得獎紀錄`);
+  S.people = people; S.winners = []; lastDrawIds = [];
+  S.hasYears = pendingImport.map.years >= 0;
+  S.formSeen = {}; S.formAcct = {}; S.suspects = [];
+  log('匯入名單', `檔案「${pendingImport.fileName}」匯入 ${people.length} 人（外籍 ${people.filter(p => p.foreign).length} 人；其中已報到 ${people.filter(isCheckedIn).length} 人${S.hasYears ? `，年資未滿 ${S.minYears} 年 ${people.filter(p => !yearsOk(p)).length} 人` : '，無年資欄位'}）`);
+  pendingImport = null;
+  $('#mapPanel').style.display = 'none';
+  $('#slots').innerHTML = PLACEHOLDER;
+  save(); renderAll();
+  toast(`已匯入 ${people.length} 人`);
+};
+$('#btnCancelImport').onclick = () => { pendingImport = null; $('#mapPanel').style.display = 'none'; };
+
+$('#btnTemplate').onclick = () => {
+  const ws = XLSX.utils.aoa_to_sheet([['單位','姓名','員工編號','年資','桌次','籍別','報到時間'],['管理部','王小明','100001',3.5,'1','台籍',''],['業務部','陳美玲','100002',0.8,'2','台籍',''],['生產一課','NGUYEN VAN AN','100003',2,'3','外籍','']]);
+  ws['!cols'] = [{wch: 16}, {wch: 16}, {wch: 14}, {wch: 8}, {wch: 8}, {wch: 8}, {wch: 20}];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '名單');
+  XLSX.writeFile(wb, '尾牙抽獎名單範本.xlsx');
+};
+
+function renderPeople(){
+  const q = $('#peopleSearch').value.trim().toLowerCase(), flt = $('#peopleFilter').value;
+  const winMap = {}, wm = winPrizeMap();
+  S.winners.forEach(w => { if (w.status === '有效') winMap[w.personId] = prizeById(w.prizeId)?.name; else if (!winMap[w.personId] && !w.returned) winMap[w.personId] = '#void'; });
+  const list = S.people.filter(p => {
+    if (flt === 'fgn') return !!p.foreign && (!q || [p.unit, p.name, p.empId, p.table].some(v => String(v || '').toLowerCase().includes(q)));
+    if (q && ![p.unit, p.name, p.empId, p.table, natText(p)].some(v => String(v || '').toLowerCase().includes(q))) return false;
+    if (flt === 'award') return !!admOf(p, wm);
+    const w = winMap[p.id];
+    if (flt === 'ck') return isCheckedIn(p);
+    if (flt === 'nock') return !isCheckedIn(p);
+    if (flt === 'pool') return isCheckedIn(p) && yearsOk(p) && !w;
+    if (flt === 'haha') return !yearsOk(p);
+    if (flt === 'won') return w && w !== '#void';
+    return true;
+  });
+  $('#peopleCount').textContent = `共 ${S.people.length} 人，已報到 ${checkedCount()} 人` + (q || flt ? `；篩選結果 ${list.length} 人` : '');
+  for (const id of [...peopleSel]) if (!personById(id)) peopleSel.delete(id);
+  const shown = list.slice(0, 1000);
+  peopleShown = shown.map(p => p.id);
+  $('#selCount').textContent = peopleSel.size;
+  const nSel = shown.filter(p => peopleSel.has(p.id)).length;
+  $('#selAll').checked = shown.length > 0 && nSel === shown.length;
+  $('#selAll').indeterminate = nSel > 0 && nSel < shown.length;
+  $('#peopleBody').innerHTML = shown.map((p, i) => {
+    const w = winMap[p.id];
+    const ck = isCheckedIn(p) ? `<span class="tag ok">✔ ${esc(p.checkin.time.slice(11) || p.checkin.time)}</span>` : '<span class="tag gray">未報到</span>';
+    const st = w === '#void' ? '<span class="tag bad">作廢（不再抽）</span>' : w ? `<span class="tag warn">已中：${esc(w)}</span>`
+      : !yearsOk(p) ? (isCheckedIn(p) ? `<span class="tag haha">${HAHA}</span>` : '<span class="tag gray">未報到（年資未滿，報到後領哈哈獎）</span>')
+      : isCheckedIn(p) ? '<span class="tag info">可抽</span>' : '<span class="tag gray">無資格（未報到）</span>';
+    const yr = !S.hasYears ? '—' : typeof p.years === 'number' ? `<span class="${p.years < S.minYears ? 'tag haha' : ''}">${fmtYears(p.years)}</span>` : '<span class="tag bad">未填</span>';
+    return `<tr data-pid="${p.id}"><td><input type="checkbox" data-sel="${p.id}" ${peopleSel.has(p.id) ? 'checked' : ''}></td><td class="num">${i+1}</td><td>${esc(p.unit)}</td><td>${esc(p.name)}</td><td class="num">${esc(p.empId)}</td><td><button class="nattag${p.foreign ? ' fgn' : ''}" data-nat="${p.id}" title="點一下切換台籍／外籍">${natText(p)}</button></td><td class="num">${yr}</td>
+      <td><input class="adm-tbl" data-adm="table" value="${esc(p.table || '')}"></td><td>${ck}</td><td>${st}</td>${admCells(p, wm)}</tr>`;
+  }).join('') || '<tr><td colspan="15" class="muted">尚無資料</td></tr>';
+  renderAdmSum(wm);
+}
+$('#peopleSearch').oninput = renderPeople;
+$('#peopleFilter').onchange = renderPeople;
+
+function admCells(p, wm){
+  const a = admOf(p, wm);
+  if (!a) return '<td class="muted">—</td><td></td><td></td><td></td><td></td>';
+  const inp = k => `<input class="adm-money${a.custom[k] ? '' : ' dflt'}" data-adm="${k}" inputmode="decimal" value="${a[k] === '' ? '' : a[k]}" title="${a.custom[k] ? '已手動修改，清空可恢復預設' : '預設值，可直接修改'}">`;
+  return `<td><span class="tag ${a.name === '哈哈獎' ? 'haha' : 'warn'}">${esc(a.name)}</span></td><td>${inp('amount')}</td><td class="num" data-admtax>${fmtMoney(a.tax)}</td><td>${inp('paid')}</td><td>${inp('extra')}</td>`;
+}
+function renderAdmSum(wm){
+  wm = wm || winPrizeMap();
+  const list = S.people.map(p => admOf(p, wm)).filter(Boolean);
+  const t = k => list.reduce((s, a) => s + (Number(a[k]) || 0), 0);
+  const fl = S.people.filter(p => p.foreign && admOf(p, wm)), fx = fl.reduce((s, p) => s + (Number(admOf(p, wm).extra) || 0), 0);
+  $('#admSum').innerHTML = `有獎項 <b>${list.length}</b> 人｜中獎 <b>${fmtMoney(t('amount'))}</b>｜中獎稅 <b>${fmtMoney(t('tax'))}</b>｜實領 <b>${fmtMoney(t('paid'))}</b>｜補獎 <b>${fmtMoney(t('extra'))}</b> 元（台籍 ${list.length - fl.length} 人 ${fmtMoney(t('extra') - fx) || 0}／外籍 ${fl.length} 人 ${fmtMoney(fx) || 0}）`;
+}
+// 名單中直接編輯桌次與金額（只更新該列，不重繪整張表，方便連續輸入）
+$('#peopleBody').addEventListener('change', e => {
+  const k = e.target.dataset?.adm; if (!k) return;
+  const tr = e.target.closest('tr'), p = personById(tr.dataset.pid); if (!p) return;
+  const raw = e.target.value.trim();
+  const label = {table: '桌次', amount: '中獎金額', paid: '實領金額', extra: '補獎金額'}[k];
+  if (k === 'table'){
+    const old = p.table || '';
+    if (raw === old) return;
+    p.table = raw;
+    log('行政作業', `${p.unit} ${p.name}(${p.empId}) 桌次「${old}」→「${raw}」`);
+  } else {
+    const v = toNum(raw);
+    if (Number.isNaN(v)){ alert(label + '請輸入數字'); renderPeople(); return; }
+    const before = admOf(p);
+    p.adm = p.adm || {};
+    if (v === '') delete p.adm[k]; else p.adm[k] = v;
+    const after = admOf(p);
+    log('行政作業', `${p.unit} ${p.name}(${p.empId}) ${label} ${fmtMoney(before[k]) || '空白'} → ${fmtMoney(after[k]) || '空白'}${v === '' ? '（恢復預設）' : ''}`);
+    // 更新同列其他金額的預設顯示
+    tr.querySelectorAll('input[data-adm]').forEach(inp => {
+      const kk = inp.dataset.adm; if (kk === 'table' || inp === e.target && v !== '') return;
+      inp.value = after[kk] === '' ? '' : after[kk];
+      inp.classList.toggle('dflt', !after.custom[kk]);
+    });
+    e.target.classList.toggle('dflt', !after.custom[k]);
+    const taxCell = tr.querySelector('[data-admtax]'); if (taxCell) taxCell.textContent = fmtMoney(after.tax);
+  }
+  save(); renderAdmSum();
+});
+$('#btnAdmExport').onclick = () => {
+  const wm = winPrizeMap(), n = S.people.filter(p => admOf(p, wm)).length;
+  if (!n) return toast('目前沒有中獎或哈哈獎人員');
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, admSheet(), '行政作業'); XLSX.utils.book_append_sheet(wb, natSumSheet(), '補獎統計');
+  XLSX.writeFile(wb, `尾牙行政作業_${now().replace(/[-: ]/g, '')}.xlsx`);
+  log('匯出', `匯出行政作業 Excel（${n} 人）`); save();
+};
+
+// ---------- 後台批次報到 ----------
+const peopleSel = new Set();
+let peopleShown = [];
+$('#peopleBody').addEventListener('change', e => {
+  const id = e.target.dataset?.sel; if (!id) return;
+  e.target.checked ? peopleSel.add(id) : peopleSel.delete(id);
+  renderPeople();
+});
+$('#selAll').onchange = e => {
+  peopleShown.forEach(id => e.target.checked ? peopleSel.add(id) : peopleSel.delete(id));
+  renderPeople();
+};
+$('#btnSelClear').onclick = () => { peopleSel.clear(); renderPeople(); };
+// 籍別：單筆點選切換、勾選批次設定（影響補獎比例）
+function setForeign(list, f){
+  const todo = list.filter(p => !!p.foreign !== f); if (!todo.length) return 0;
+  todo.forEach(p => { p.foreign = f; });
+  log('籍別', `${todo.length} 人改為${f ? '外籍' : '台籍'}：` + todo.map(p => `${p.unit} ${p.name}(${p.empId})`).join('、'));
+  save(); renderAll(); return todo.length;
+}
+$('#peopleBody').addEventListener('click', e => { const b = e.target.closest('[data-nat]'); if (!b) return; const p = personById(b.dataset.nat); if (p) setForeign([p], !p.foreign); });
+for (const [id, f] of [['#btnSetFgn', true], ['#btnSetTw', false]]) $(id).onclick = () => {
+  const sel = [...peopleSel].map(personById).filter(Boolean);
+  if (!sel.length) return toast('請先勾選人員');
+  const n = setForeign(sel, f); peopleSel.clear(); renderPeople();
+  toast(n ? `已將 ${n} 人設為${f ? '外籍' : '台籍'}` : `勾選的人員都已是${f ? '外籍' : '台籍'}`);
+};
+const nameList = (arr, n = 10) => arr.slice(0, n).map(p => p.name).join('、') + (arr.length > n ? ` 等 ${arr.length} 人` : '');
+$('#btnBatchCk').onclick = () => {
+  const sel = [...peopleSel].map(personById).filter(Boolean);
+  if (!sel.length) return toast('請先勾選要報到的人員');
+  const todo = sel.filter(p => !isCheckedIn(p)), already = sel.length - todo.length;
+  if (!todo.length) return toast('勾選的人員都已報到');
+  const haha = todo.filter(p => !yearsOk(p));
+  if (!confirm(`後台批次報到 ${todo.length} 人：\n${nameList(todo)}` +
+    (already ? `\n\n（另有 ${already} 人已報到，略過）` : '') +
+    (haha.length ? `\n\n其中 ${haha.length} 人年資未滿 ${S.minYears} 年，報到後為「${HAHA}」，不參加抽獎。` : '') +
+    '\n\n確定報到？')) return;
+  const time = now();
+  todo.forEach(p => { p.checkin = {time, method: '後台批次'}; });
+  log('批次報到', `後台批次報到 ${todo.length} 人：` + todo.map(p => `${p.unit} ${p.name}(${p.empId})`).join('、'));
+  peopleSel.clear();
+  save(); renderAll();
+  toast(`已完成 ${todo.length} 人報到`);
+};
+$('#btnBatchUnck').onclick = () => {
+  const sel = [...peopleSel].map(personById).filter(Boolean).filter(isCheckedIn);
+  if (!sel.length) return toast('勾選的人員中沒有已報到者');
+  const won = sel.filter(p => S.winners.some(w => w.personId === p.id && w.status === '有效'));
+  const todo = sel.filter(p => !won.includes(p));
+  if (!todo.length) return alert(`勾選的已報到人員都有有效得獎紀錄，不能取消報到：\n${nameList(won)}\n\n如需取消，請先到「得獎歷程」作廢該筆得獎。`);
+  const reason = prompt(`批次取消 ${todo.length} 人的報到，取消後將失去抽獎資格：\n${nameList(todo)}` +
+    (won.length ? `\n\n（${won.length} 人已中獎，不能取消：${nameList(won, 5)}）` : '') + '\n\n請輸入原因：', '後台更正');
+  if (reason === null) return;
+  log('批次取消報到', `${todo.length} 人，原因：${reason || '未填'}：` + todo.map(p => `${p.unit} ${p.name}(${p.empId}) 原報到 ${p.checkin.time}`).join('、'));
+  todo.forEach(p => { p.checkin = null; });
+  peopleSel.clear();
+  save(); renderAll();
+  toast(`已取消 ${todo.length} 人報到`);
+};
+
+// ---------- 獎項管理 ----------
+const FIELD_NAME = {name: '名稱', qty: '名額', per: '每次抽出', amount: '中獎金額', note: '獎品內容'};
+function renderPrizes(){
+  $('#prizeBody').innerHTML = S.prizes.map((p, i) => {
+    const d = drawnCount(p.id);
+    const hasRec = S.winners.some(w => w.prizeId === p.id);
+    return `<tr data-id="${p.id}">
+      <td><button class="btn sm" data-act="up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn sm" data-act="down" ${i === S.prizes.length-1 ? 'disabled' : ''}>↓</button></td>
+      <td style="border-left:4px solid ${PALETTE[i % PALETTE.length]}"><input data-f="name" value="${esc(p.name)}"></td>
+      <td><input data-f="qty" type="number" min="${Math.max(1, d)}" value="${p.qty}"></td>
+      <td><input data-f="per" type="number" min="1" max="50" value="${p.per}"></td>
+      <td><input data-f="amount" class="adm-money" inputmode="decimal" value="${p.amount ?? ''}" placeholder="元"></td>
+      <td style="text-align:center"><input data-f="taxable" type="checkbox" ${p.taxable !== false ? 'checked' : ''} style="width:auto"></td>
+      <td class="num muted">${(c => c.paid === '' ? '—' : `${fmtMoney(c.tax)}／${fmtMoney(c.paid)}／${fmtMoney(c.extra) || 0}`)(prizeCalc(toNum(p.amount), p.taxable !== false))}</td>
+      <td class="num">${d}</td><td class="num">${remaining(p)}</td>
+      <td><input data-f="note" value="${esc(p.note)}" placeholder="選填"></td>
+      <td><button class="btn sm danger" data-act="del" ${hasRec ? 'disabled title="已有得獎紀錄，無法刪除"' : ''}>刪除</button></td></tr>`;
+  }).join('');
+  $('#prizeBody').querySelectorAll('tr').forEach(tr => {
+    const p = prizeById(tr.dataset.id);
+    tr.querySelectorAll('input').forEach(inp => inp.onchange = () => {
+      const f = inp.dataset.f, old = p[f];
+      if (f === 'taxable'){
+        p.taxable = inp.checked;
+        log('修改獎項', `${p.name}：計稅補獎 ${p.taxable ? '開啟' : '關閉'}`);
+        save(); renderAll(); return;
+      }
+      let v = inp.value.trim();
+      if (f === 'name' && !v){ inp.value = old; return; }
+      if (f === 'qty'){
+        v = Math.floor(+v);
+        const d = drawnCount(p.id);
+        if (!(v >= 1) || v < d){ alert(`名額不能小於已抽出人數（${d}）`); inp.value = old; return; }
+      }
+      if (f === 'per'){
+        v = Math.floor(+v);
+        if (!(v >= 1 && v <= 50)){ alert('每次抽出人數需介於 1～50'); inp.value = old; return; }
+      }
+      if (f === 'amount'){
+        v = toNum(v);
+        if (Number.isNaN(v) || v < 0){ alert('中獎金額請輸入數字'); inp.value = old ?? ''; return; }
+        if (v === (old ?? '')) return;
+      }
+      if (v === old) return;
+      p[f] = v;
+      log('修改獎項', `${p.name}：${FIELD_NAME[f]} 由「${old}」改為「${v}」`);
+      save(); renderAll();
+    });
+    tr.querySelectorAll('button[data-act]').forEach(b => b.onclick = () => {
+      const i = S.prizes.indexOf(p);
+      if (b.dataset.act === 'del'){
+        if (!confirm(`確定刪除獎項「${p.name}」？`)) return;
+        S.prizes.splice(i, 1); log('刪除獎項', p.name);
+      } else {
+        const j = b.dataset.act === 'up' ? i - 1 : i + 1;
+        [S.prizes[i], S.prizes[j]] = [S.prizes[j], S.prizes[i]];
+      }
+      save(); renderAll();
+    });
+  });
+  $('#setTitle').value = S.title;
+  $('#setReturn').checked = !!S.returnVoided;
+  $('#setMinYears').value = S.minYears;
+  $('#setHahaAmt').value = S.hahaAmount ?? '';
+  $('#setTaxRate').value = S.taxRate;
+  $('#setExtraRate').value = S.extraRate;
+  $('#setExtraRateF').value = S.extraRateForeign;
+  $('#setHahaTax').checked = !!S.hahaTaxable;
+}
+
+// 從 Excel 匯入獎項設定：讀「獎項」分頁的 獎項名稱／中獎人數／預設抽獎人數/次／中獎金額，
+// 中獎稅或補獎欄為 X 視為不計稅；同名多列且未填人數者，以列數為名額（如廠商捐贈 6 列 → 6 名）
+$('#prizeFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), {type: 'array'});
+    const sheet = wb.SheetNames.find(n => n.trim() === '獎項') || wb.SheetNames.find(n => /獎項/.test(n)) || wb.SheetNames[0];
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], {header: 1, raw: true, defval: ''});
+    const hi = rows.slice(0, 10).findIndex(r => r.some(c => /獎項名稱/.test(String(c))));
+    if (hi < 0) throw new Error(`「${sheet}」分頁找不到「獎項名稱」欄`);
+    const h = rows[hi].map(c => String(c).trim()), col = re => h.findIndex(c => re.test(c));
+    const c = {name: col(/獎項名稱/), qty: col(/中獎人數|名額/), per: col(/抽獎人數|每次/), amount: col(/^\s*中獎金額|^\s*金額/), tax: col(/中獎稅/), extra: col(/補獎/)};
+    if (c.amount < 0) c.amount = col(/金額/);
+    const items = [], byName = {};
+    for (const r of rows.slice(hi + 1)){
+      const name = String(r[c.name] ?? '').trim(); if (!name) continue;
+      const qty = c.qty >= 0 ? toNum(r[c.qty]) : '', per = c.per >= 0 ? toNum(r[c.per]) : '', amount = c.amount >= 0 ? toNum(r[c.amount]) : '';
+      const noTax = [c.tax, c.extra].some(i => i >= 0 && /^x$/i.test(String(r[i]).trim()));
+      let it = byName[name];
+      if (!it){ it = byName[name] = {name, qty: 0, rows: 0, per: '', amount: '', taxable: true}; items.push(it); }
+      it.rows++;
+      if (typeof qty === 'number' && qty > 0) it.qty += qty;
+      if (typeof per === 'number' && per > 0) it.per = per;
+      if (typeof amount === 'number') it.amount = amount;
+      if (noTax) it.taxable = false;
+    }
+    if (!items.length) throw new Error('沒有讀到任何獎項');
+    items.forEach(it => { if (!it.qty) it.qty = it.rows; it.per = Math.min(50, Math.max(1, it.per || 1)); });
+    const lines = items.map(it => `${it.name}：${it.qty} 名，每次 ${it.per}，${it.amount === '' ? '無金額' : fmtMoney(it.amount) + ' 元'}${it.taxable ? '' : '（不計稅補獎）'}`);
+    if (!confirm(`從「${file.name}」的「${sheet}」分頁讀到 ${items.length} 個獎項：\n\n${lines.join('\n')}\n\n同名獎項會更新名額／每次抽出／金額／計稅設定，新獎項會新增。確定套用？`)) return;
+    const warn = [];
+    for (const it of items){
+      let p = S.prizes.find(x => x.name === it.name);
+      if (!p){ p = {id: uid(), name: it.name, note: ''}; S.prizes.push(p); }
+      const d = drawnCount(p.id);
+      if (it.qty < d){ warn.push(`${it.name} 已抽出 ${d} 人，名額保留為 ${d}`); it.qty = d; }
+      Object.assign(p, {qty: it.qty, per: it.per, amount: it.amount, taxable: it.taxable});
+    }
+    // 依 Excel 順序排列，Excel 沒有的獎項排在後面
+    const order = items.map(it => it.name);
+    S.prizes.sort((a, b) => (order.includes(a.name) ? order.indexOf(a.name) : 999) - (order.includes(b.name) ? order.indexOf(b.name) : 999));
+    log('匯入獎項', `檔案「${file.name}」${sheet}：${lines.join('；')}`);
+    save(); renderAll();
+    toast(`已套用 ${items.length} 個獎項設定`);
+    if (warn.length) alert('部分名額已調整：\n' + warn.join('\n'));
+  } catch(err){ alert('匯入獎項失敗：' + err.message); }
+};
+$('#btnAllPer').onclick = () => {
+  const v = Math.floor(+$('#allPer').value);
+  if (!(v >= 1 && v <= 50)) return toast('每次抽出人數需介於 1～50');
+  if (!confirm(`將所有獎項的「每次抽出」設為 ${v} 名？`)) return;
+  S.prizes.forEach(p => p.per = v);
+  log('修改獎項', `全部獎項每次抽出設為 ${v} 名`);
+  save(); renderAll();
+};
+
+$('#btnAddPrize').onclick = () => {
+  const name = $('#newPrizeName').value.trim(), qty = Math.floor(+$('#newPrizeQty').value),
+        per = Math.floor(+$('#newPrizePer').value), note = $('#newPrizeNote').value.trim(), amount = toNum($('#newPrizeAmount').value);
+  if (Number.isNaN(amount) || amount < 0) return toast('中獎金額請輸入數字');
+  if (!name) return toast('請輸入獎項名稱');
+  if (!(qty >= 1)) return toast('名額至少 1 名');
+  if (!(per >= 1 && per <= 50)) return toast('每次抽出人數需介於 1～50');
+  if (S.prizes.some(p => p.name === name) && !confirm(`已有同名獎項「${name}」，仍要新增嗎？`)) return;
+  const p = {id: uid(), name, qty, per, amount, note};
+  S.prizes.push(p);
+  log('新增獎項', `${name}，名額 ${qty}，每次抽出 ${per}${amount !== '' ? '，中獎金額 ' + fmtMoney(amount) : ''}${note ? '，' + note : ''}`);
+  $('#newPrizeAmount').value = '';
+  $('#newPrizeName').value = ''; $('#newPrizeQty').value = 1; $('#newPrizePer').value = 1; $('#newPrizeNote').value = '';
+  selPrizeId = p.id; lastDrawIds = []; $('#slots').innerHTML = PLACEHOLDER;
+  save(); renderAll();
+  toast(`已新增「${name}」，並已切換為目前抽獎獎項`);
+};
+$('#setTitle').onchange = e => { S.title = e.target.value.trim() || '尾牙抽獎'; save(); renderAll(); };
+for (const [id, key, label] of [['#setTaxRate', 'taxRate', '中獎稅率'], ['#setExtraRate', 'extraRate', '台籍補獎比例'], ['#setExtraRateF', 'extraRateForeign', '外籍補獎比例']]){
+  $(id).onchange = e => {
+    const v = Number(e.target.value), old = S[key];
+    if (!(v >= 0 && v <= 100)){ alert(label + '需介於 0～100'); e.target.value = old; return; }
+    if (v === old) return;
+    S[key] = v; log('設定', `${label}由 ${old}% 改為 ${v}%`); save(); renderAll();
+  };
+}
+$('#setHahaTax').onchange = e => { S.hahaTaxable = e.target.checked; log('設定', `哈哈獎計稅補獎${S.hahaTaxable ? '開啟' : '關閉'}`); save(); renderAll(); };
+$('#setHahaAmt').onchange = e => {
+  const v = toNum(e.target.value), old = S.hahaAmount ?? '';
+  if (Number.isNaN(v) || v < 0){ e.target.value = old; return; }
+  if (v === old) return;
+  S.hahaAmount = v; log('設定', `哈哈獎金額由「${fmtMoney(old) || '空白'}」改為「${fmtMoney(v) || '空白'}」`); save(); renderAll();
+};
+$('#setMinYears').onchange = e => {
+  const v = +e.target.value, old = S.minYears;
+  if (!(v >= 0)){ e.target.value = old; return; }
+  if (v === old) return;
+  if (S.winners.length && !confirm(`已有得獎紀錄，變更年資門檻只影響之後的抽獎，已抽出者不受影響。確定由 ${old} 年改為 ${v} 年？`)){ e.target.value = old; return; }
+  S.minYears = v; log('設定', `抽獎年資門檻由 ${old} 年改為 ${v} 年`); save(); renderAll();
+};
+$('#setReturn').onchange = e => { S.returnVoided = e.target.checked; log('設定', `作廢者${S.returnVoided ? '放回' : '不放回'}抽獎池`); save(); };
+
+function downloadBackup(tag){
+  const blob = new Blob([JSON.stringify({...S, mondayToken: ''}, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `尾牙抽獎備份_${tag ? tag + '_' : ''}${now().replace(/[-: ]/g, '')}.json`; a.click();
+}
+$('#btnBackup').onclick = () => downloadBackup();
+$('#restoreInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.people) || !Array.isArray(d.prizes) || !Array.isArray(d.winners)) throw new Error('格式不符');
+    if (!confirm('還原會覆蓋目前所有資料，確定嗎？')) return;
+    const tok = S.mondayToken; S = migrate(d); if (!S.mondayToken) S.mondayToken = tok; log('還原備份', f.name); selPrizeId = S.prizes[0]?.id; lastDrawIds = [];
+    $('#slots').innerHTML = PLACEHOLDER;
+    save(); renderAll(); toast('已還原備份');
+  } catch(err){ alert('還原失敗：' + err.message); }
+  e.target.value = '';
+};
+// 清除前雙重確認＋自動備份；操作歷程一律保留
+function confirmClear(msg){
+  if (drawing){ toast('抽獎進行中，請稍後'); return false; }
+  if (!confirm(msg + '\n\n確定後會先自動下載一份備份。')) return false;
+  if (prompt('請輸入「清除」二字確認') !== '清除'){ toast('未輸入「清除」，已取消'); return false; }
+  return true;
+}
+function clearDraw(){
+  if (!S.winners.length) return toast('目前沒有得獎紀錄');
+  const n = S.winners.length;
+  if (!confirmClear(`將清除全部 ${n} 筆得獎紀錄（含作廢），所有獎項恢復為未抽。\n名單、報到與獎項設定會保留。`)) return;
+  downloadBackup('清除抽獎前');
+  S.winners = []; lastDrawIds = [];
+  log('清除抽獎狀態', `清除 ${n} 筆得獎紀錄`);
+  $('#slots').innerHTML = PLACEHOLDER;
+  save(); renderAll(); toast('已清除抽獎狀態');
+}
+$('#btnClearDraw').onclick = clearDraw;
+$('#btnClearDraw2').onclick = clearDraw;
+$('#btnClearCk').onclick = () => {
+  const n = checkedCount();
+  if (!n) return toast('目前沒有人報到');
+  if (S.winners.length) return alert('目前還有得獎紀錄，請先「清除抽獎狀態」再清除報到。');
+  if (!confirmClear(`將 ${n} 位已報到人員全部改回「未報到」，名單與獎項會保留。`)) return;
+  downloadBackup('清除報到前');
+  S.people.forEach(p => p.checkin = null);
+  S.formSeen = {}; S.formAcct = {}; S.suspects = [];
+  log('清除報到狀態', `清除 ${n} 筆報到`);
+  save(); renderAll(); toast('已清除報到狀態');
+};
+$('#btnReset').onclick = () => {
+  if (!confirmClear('將清除名單、報到、獎項、得獎紀錄，全部恢復預設。\n（上傳的 GIF 與操作歷程會保留）')) return;
+  downloadBackup('清除全部前');
+  const logs = S.logs;
+  const KEEP = ['formUrl','formCsvUrl','formAuto','mobileUrl','mobileSyncUrl','formPrefill','qrMode','mondayBoard','mondayToken','mondayFormUrl','ckWindow'];
+  const kept = Object.fromEntries(KEEP.map(k => [k, S[k]]));
+  S = migrate(Object.assign(freshState(), kept)); S.logs = logs; selPrizeId = S.prizes[0].id; lastDrawIds = [];
+  log('清除全部資料', '名單、報到、獎項、得獎紀錄恢復預設');
+  $('#slots').innerHTML = PLACEHOLDER;
+  save(); renderAll(); toast('已清除全部資料');
+};
+
+// ---------- 得獎歷程 ----------
+function renderHistory(){
+  const f = $('#histFilter'), cur = f.value;
+  f.innerHTML = '<option value="">全部獎項</option>' + S.prizes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  f.value = prizeById(cur) ? cur : '';
+  const list = S.winners.filter(w => !f.value || w.prizeId === f.value);
+  $('#winCount').textContent = `有效 ${validWinners().length} 筆，作廢 ${S.winners.length - validWinners().length} 筆`;
+  $('#winBody').innerHTML = list.slice().reverse().map((w, i) => {
+    const p = personById(w.personId) || {}, pr = prizeById(w.prizeId) || {name: '(已刪除獎項)'};
+    const st = w.status === '有效' ? '<span class="tag ok">有效</span>' : `<span class="tag bad" title="${esc(w.voidTime)}">作廢：${esc(w.voidReason)}</span>`;
+    return `<tr><td class="num">${list.length - i}</td><td class="num">${w.time}</td><td>${esc(pr.name)}</td><td>${esc(p.unit)}</td><td>${esc(p.name)}</td><td class="num">${esc(p.empId)}</td>
+      <td class="num">${esc(p.checkin?.time || '—')}</td><td>${st}</td>
+      <td>${w.status === '有效' ? `<button class="btn sm danger" data-wid="${w.id}">作廢</button>` : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="9" class="muted">尚無得獎紀錄</td></tr>';
+  $('#winBody').querySelectorAll('button[data-wid]').forEach(b => b.onclick = () => voidWinner(b.dataset.wid));
+  const lf = $('#logFilter'), lcur = lf.value;
+  const acts = [...new Set(S.logs.map(l => l.action))];
+  lf.innerHTML = '<option value="">全部動作</option>' + acts.map(a => `<option>${esc(a)}</option>`).join('');
+  lf.value = acts.includes(lcur) ? lcur : '';
+  $('#logBody').innerHTML = S.logs.filter(l => !lf.value || l.action === lf.value).slice().reverse().slice(0, 1500).map(l =>
+    `<tr><td class="num">${l.time}</td><td>${esc(l.action)}</td><td>${esc(l.detail)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">尚無紀錄</td></tr>';
+}
+$('#histFilter').onchange = renderHistory;
+$('#logFilter').onchange = renderHistory;
+
+$('#btnExport').onclick = () => {
+  const wb = XLSX.utils.book_new();
+  const order = Object.fromEntries(S.prizes.map((p, i) => [p.id, i]));
+  const win = S.winners.slice().sort((a, b) => (order[a.prizeId] ?? 999) - (order[b.prizeId] ?? 999) || a.time.localeCompare(b.time));
+  const rows = [['獎項','獎品內容','單位','姓名','員工編號','桌次','年資(年)','報到時間','抽出時間','狀態','作廢時間','作廢原因','中獎金額','中獎稅','實領金額','補獎金額','籍別']];
+  const wmx = winPrizeMap();
+  win.forEach(w => {
+    const p = personById(w.personId) || {}, pr = prizeById(w.prizeId) || {name: '(已刪除獎項)', note: ''};
+    const ad = w.status === '有效' && p.id ? admOf(p, wmx) : null;
+    rows.push([pr.name, pr.note, p.unit, p.name, p.empId, p.table || '', typeof p.years === 'number' ? Math.round(p.years * 10) / 10 : '', p.checkin?.time || '', w.time, w.status, w.voidTime || '', w.voidReason || '', ad ? ad.amount : '', ad ? ad.tax : '', ad ? ad.paid : '', ad ? ad.extra : '', p.id ? natText(p) : '']);
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(rows);
+  ws1['!cols'] = [{wch:14},{wch:20},{wch:14},{wch:10},{wch:12},{wch:8},{wch:8},{wch:20},{wch:20},{wch:6},{wch:20},{wch:14}];
+  XLSX.utils.book_append_sheet(wb, ws1, '得獎名單');
+  const sum = [['獎項名稱','中獎人數','預設抽獎人數/次','中獎金額','小記','中獎稅','實領金額','補獎金額(台籍每人)','計稅補獎','已抽出','剩餘','已抽出金額','獎品內容']].concat(S.prizes.map(p => {
+    const a = p.amount === '' ? '' : Number(p.amount), c = prizeCalc(a, p.taxable !== false), d = drawnCount(p.id);
+    return [p.name, p.qty, p.per, a, a === '' ? '' : a * p.qty, p.taxable !== false ? c.tax : 'X', c.paid, p.taxable !== false ? c.extra : 'X', p.taxable !== false ? '是' : '否', d, remaining(p), a === '' ? '' : a * d, p.note];
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), '獎項統計');
+  const ck = XLSX.utils.aoa_to_sheet(ckSheetRows(S.people));
+  ck['!cols'] = [{wch:14},{wch:10},{wch:12},{wch:8},{wch:8},{wch:8},{wch:20},{wch:12},{wch:18}];
+  XLSX.utils.book_append_sheet(wb, ck, '報到名單');
+  if (S.hasYears){
+    const hh = XLSX.utils.aoa_to_sheet(ckSheetRows(S.people.filter(isHaha)));
+    hh['!cols'] = ck['!cols'];
+    XLSX.utils.book_append_sheet(wb, hh, '哈哈獎名單');
+  }
+  const lg = XLSX.utils.aoa_to_sheet([['時間','動作','內容']].concat(S.logs.map(l => [l.time, l.action, l.detail])));
+  lg['!cols'] = [{wch:20},{wch:10},{wch:100}];
+  XLSX.utils.book_append_sheet(wb, admSheet(), '行政作業');
+  XLSX.utils.book_append_sheet(wb, natSumSheet(), '補獎統計');
+  XLSX.utils.book_append_sheet(wb, lg, '操作歷程');
+  if (S.suspects.length){
+    const sus = XLSX.utils.aoa_to_sheet([['填寫時間','員工編號','填寫姓名','帳號','原因','狀態','來源']].concat(
+      S.suspects.map(x => [x.time, x.empId, x.name, x.acct, x.reason, x.status, x.source])));
+    sus['!cols'] = [{wch:20},{wch:12},{wch:10},{wch:24},{wch:40},{wch:8},{wch:10}];
+    XLSX.utils.book_append_sheet(wb, sus, '可疑報到');
+  }
+  XLSX.writeFile(wb, `尾牙得獎名單_${now().replace(/[-: ]/g, '')}.xlsx`);
+  log('匯出', '匯出得獎名單 Excel'); save(); renderHistory();
+};
+
+// ---------- 小工具 ----------
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function confetti(){
+  const cv = $('#confetti'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const colors = PALETTE.concat(['#f6f1ea']);
+  const ps = Array.from({length: 220}, () => ({
+    x: cv.width / 2 + (Math.random() - .5) * cv.width * .5, y: cv.height * .35,
+    vx: (Math.random() - .5) * 18, vy: -Math.random() * 15 - 4,
+    s: Math.random() * 9 + 4, r: Math.random() * 6, vr: (Math.random() - .5) * .3, round: Math.random() < .3,
+    c: colors[Math.floor(Math.random() * colors.length)]
+  }));
+  const t0 = performance.now();
+  (function step(t){
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => {
+      p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+      if (p.round){ ctx.beginPath(); ctx.arc(0, 0, p.s / 2.5, 0, 7); ctx.fill(); }
+      else ctx.fillRect(-p.s/2, -p.s/4, p.s, p.s/2);
+      ctx.restore();
+    });
+    if (t - t0 < 3500) requestAnimationFrame(step); else ctx.clearRect(0, 0, cv.width, cv.height);
+  })(t0);
+}
+
+if (!window.XLSX) alert('Excel 函式庫載入失敗，請確認 lib/xlsx.full.min.js 與本檔案放在一起。');
+renderAll();
+loadCustomFx();
+setAutoSync();
+</script>
+</body>
+</html>
