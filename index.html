@@ -76,6 +76,19 @@
   .field{background:rgba(0,0,0,.25);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:7px 10px}
   .field:focus,td input:focus{outline:none;border-color:var(--sage);box-shadow:0 0 0 2px rgba(163,185,162,.2)}
   .tablewrap{max-height:60vh;overflow:auto;border:1px solid var(--line2);border-radius:8px}
+  /* 欄位調整：右側拉條調寬度、拖曳表頭換位置 */
+  th.colth{cursor:grab;user-select:none}
+  th.colth:active{cursor:grabbing}
+  th .colgrip{position:absolute;top:0;right:0;width:9px;height:100%;cursor:col-resize;z-index:3;touch-action:none}
+  th .colgrip::after{content:"";position:absolute;top:22%;bottom:22%;right:3px;width:2px;border-radius:1px;background:rgba(255,255,255,.14)}
+  th .colgrip:hover::after,th .colgrip.on::after{background:var(--mustard);top:0;bottom:0}
+  th.colsrc{opacity:.4}
+  th.coldrop-l{box-shadow:inset 3px 0 0 var(--mustard)}
+  th.coldrop-r{box-shadow:inset -3px 0 0 var(--mustard)}
+  table.colfixed{table-layout:fixed}
+  table.colfixed th{overflow:hidden;text-overflow:ellipsis}
+  table.colfixed td{overflow:hidden;text-overflow:ellipsis}
+  .coltip{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:12px;margin:8px 0 6px}
   .tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:13px;margin-right:4px}
   .tag.ok{background:rgba(163,185,162,.18);color:var(--sage)}
   .tag.bad{background:rgba(212,165,165,.18);color:var(--rose)}
@@ -3221,6 +3234,107 @@ if (!window.XLSX) alert('Excel 函式庫載入失敗，請確認 lib/xlsx.full.m
 renderAll();
 loadCustomFx();
 setAutoSync();
+
+// ---------- 表格欄位：拖曳欄位右側拉條調整寬度、拖曳欄位標題交換順序（記在這台電腦的瀏覽器） ----------
+const ColTools = (() => {
+  const KEY = STORE_KEY + '-cols';
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){} };
+  const tables = {};
+  function enhance(table, id){
+    const head = table.tHead.rows[0], body = table.tBodies[0], n = head.cells.length;
+    const ths = [...head.cells];
+    ths.forEach((th, i) => { th.dataset.col = i; th.dataset.style0 = th.getAttribute('style') || ''; });
+    const fresh = () => ({order: [...Array(n).keys()], widths: null});
+    let st = saved[id] && Array.isArray(saved[id].order) && saved[id].order.length === n ? saved[id] : fresh();
+    const thOf = c => ths[c];
+    // 依 data-col 重新排列一列的儲存格（第一次看到的列，先依原始位置標記欄號）
+    function applyRow(tr){
+      if (tr.cells.length !== n) return;
+      if (!tr.dataset.colinit){ [...tr.cells].forEach((td, i) => td.dataset.col = i); tr.dataset.colinit = 1; }
+      const key = st.order.join();
+      if (tr.dataset.colorder === key) return;
+      const map = {}; [...tr.cells].forEach(td => map[td.dataset.col] = td);
+      st.order.forEach(c => tr.appendChild(map[c]));
+      tr.dataset.colorder = key;
+    }
+    function applyWidths(){
+      if (st.widths){
+        table.classList.add('colfixed');
+        let sum = 0;
+        ths.forEach((th, c) => { const w = st.widths[c] || 80; th.style.width = th.style.minWidth = th.style.maxWidth = w + 'px'; sum += w; });
+        table.style.width = sum + 'px';
+      } else {
+        table.classList.remove('colfixed'); table.style.width = '';
+        ths.forEach(th => th.setAttribute('style', th.dataset.style0));
+      }
+    }
+    function applyAll(){
+      head.dataset.colinit = 1; applyRow(head);
+      [...body.rows].forEach(applyRow);
+      applyWidths();
+    }
+    const save = () => { saved[id] = st; persist(); };
+    // 調整寬度
+    ths.forEach((th, c) => {
+      th.classList.add('colth'); th.draggable = true;
+      th.title = (th.title ? th.title + '\n' : '') + '拖曳標題可交換欄位順序；拖曳右側邊界可調整寬度';
+      const g = document.createElement('span'); g.className = 'colgrip'; g.draggable = false; th.appendChild(g);
+      g.addEventListener('dragstart', e => e.preventDefault());
+      g.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        if (!st.widths){ st.widths = {}; ths.forEach((h, k) => st.widths[k] = Math.round(h.getBoundingClientRect().width)); }
+        const x0 = e.clientX, w0 = st.widths[c]; g.classList.add('on'); th.draggable = false;
+        try { g.setPointerCapture(e.pointerId); } catch(_){}
+        const mv = ev => { st.widths[c] = Math.max(36, Math.round(w0 + ev.clientX - x0)); applyWidths(); };
+        const up = () => { g.classList.remove('on'); th.draggable = true; g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); save(); };
+        g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      });
+    });
+    // 拖曳交換順序
+    let src = null;
+    const clearMarks = () => ths.forEach(t => t.classList.remove('coldrop-l', 'coldrop-r', 'colsrc'));
+    head.addEventListener('dragstart', e => {
+      const th = e.target.closest('th'); if (!th || !head.contains(th)) return;
+      src = +th.dataset.col; th.classList.add('colsrc');
+      e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'col' + src); } catch(_){}
+    });
+    head.addEventListener('dragover', e => {
+      const th = e.target.closest('th'); if (src === null || !th) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      const r = th.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
+      ths.forEach(t => t.classList.remove('coldrop-l', 'coldrop-r'));
+      if (+th.dataset.col !== src) th.classList.add(right ? 'coldrop-r' : 'coldrop-l');
+    });
+    head.addEventListener('drop', e => {
+      const th = e.target.closest('th'); if (src === null || !th) return;
+      e.preventDefault();
+      const r = th.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
+      move(src, +th.dataset.col, right); clearMarks(); src = null;
+    });
+    head.addEventListener('dragend', () => { clearMarks(); src = null; });
+    // 把欄 from 移到欄 to 的左邊（after=true 為右邊）
+    function move(from, to, after){
+      if (from === to) return;
+      const o = st.order.filter(c => c !== from); let i = o.indexOf(to); if (after) i++;
+      o.splice(i, 0, from); st.order = o; applyAll(); save();
+    }
+    function reset(){ st = fresh(); delete saved[id]; persist(); applyAll(); }
+    new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(nd => { if (nd.nodeType === 1 && nd.tagName === 'TR') applyRow(nd); }); }).observe(body, {childList: true});
+    // 提示列＋重設按鈕
+    const tip = document.createElement('div'); tip.className = 'coltip muted';
+    tip.innerHTML = '<span>↔ 拖曳欄位右側邊界可調整寬度；拖曳欄位標題可交換順序（只記在這台電腦）</span><button class="btn sm" type="button">↺ 重設欄位</button>';
+    tip.querySelector('button').onclick = () => { reset(); toast('已恢復預設欄寬與順序'); };
+    const wrap = table.closest('.tablewrap'); wrap.parentNode.insertBefore(tip, wrap);
+    if (wrap.style.marginTop){ tip.style.marginTop = wrap.style.marginTop; wrap.style.marginTop = '0'; }
+    applyAll();
+    tables[id] = {move, reset, get state(){ return st; }};
+  }
+  return {enhance, tables};
+})();
+ColTools.enhance($('#prizeBody').closest('table'), 'prizes');
+ColTools.enhance($('#winBody').closest('table'), 'winners');
+ColTools.enhance($('#logBody').closest('table'), 'logs');
 </script>
 </body>
 </html>
